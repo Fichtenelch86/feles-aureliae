@@ -66,7 +66,8 @@ ok(P.movementView(0, 0, "back") === "back", "Ohne Bewegung bleibt die letzte Ans
 ok(P.animationFrame(0, true, Math.PI / 2) === 3 && P.animationFrame(0, true, Math.PI) === 6, "Gangphase waehlt abhaengig von der Strecke die Frames");
 ok(P.animationFrame(0, true, Math.PI * 2) === 0, "Vollstaendiger Gangzyklus schliesst nahtlos");
 ok(P.animationFrame(0.6, false) === 1 && P.animationFrame(1.1, false) === 2, "Idle-Animation mit 2 Frames/s");
-ok(P.spriteScale(500) === 0.75 && P.spriteScale(600) === 1 && P.spriteScale(690) === 1.25, "Diskrete Perspektivskalierung von hinten nach vorne");
+ok(P.spriteScale(500) === 0.97 && P.spriteScale(690) === 1.03 && Math.abs(P.spriteScale(595) - 1) < 0.000001, "Kontinuierliche Perspektivskalierung von 0,97 bis 1,03");
+ok(P.spriteScale(501) > P.spriteScale(500) && P.spriteScale(500) !== 0.75, "Perspektivskalierung ohne diskrete Größensprünge");
 
 console.log("\n== Hotspots ==");
 ok(P.HOTSPOTS.length >= 8, P.HOTSPOTS.length + " Interaktions-Objekte definiert");
@@ -176,7 +177,9 @@ const domSandbox = {
 vm.createContext(domSandbox);
 vm.runInContext(m[1], domSandbox);
 const domEl = id => domElements.get(id);
-ok(domEl("lucius").getAttribute("transform") === "translate(480 680) scale(1.25 1.25)", "Lucius startet vorn im perspektivischen Pixel-Massstab");
+const initialTransform = domEl("lucius").getAttribute("transform");
+const initialScale = Number(initialTransform.match(/scale\([-0-9.]+ ([-0-9.]+)\)/)[1]);
+ok(initialTransform.startsWith("translate(480 680) scale(") && Math.abs(initialScale - 1.0268421052631579) < 0.000001, "Lucius startet vorn mit dezenter kontinuierlicher Perspektivskalierung");
 ok(domEl("lucius").getAttribute("data-view") === "side", "Lucius startet im Seitenprofil");
 ok(domEl("idle-frame-0").getAttribute("visibility") === "visible" && domEl("walk-frame-0").getAttribute("visibility") === "hidden", "Initial ist genau ein Idle-Sprite sichtbar");
 pendingFrame(500);
@@ -224,7 +227,8 @@ for (let i = 0; i < 300; i++) {
   if (view === "front" && (visibleFrame("walk-front-frame-", 12) || visibleFrame("idle-front-frame-", 8))) frontSprite = true;
 }
 ok(frontViews.has("front") && frontSprite, "Der Weg nach unten zeigt und rendert die Vorderansicht");
-ok(perspectiveScales.size > 1, "Die Figur skaliert waehrend der Perspektivbewegung in diskreten Schritten");
+const scales = [...perspectiveScales].map(Number);
+ok(scales.length > 10 && scales.every(s => s >= 0.97 && s <= 1.03) && Math.max(...scales) - Math.min(...scales) < 0.06, "Die Figur skaliert kontinuierlich und ohne sichtbare Größensprünge");
 
 console.log("\n" + passed + " geprueft, " + failed + " fehlgeschlagen");
 process.exit(failed ? 1 : 0);

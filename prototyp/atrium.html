@@ -1900,10 +1900,10 @@ function planPath(from, to) {
   return best ? [...best, to] : [to];
 }
 function depthScale(y) {
-  return 0.72 + Math.max(0, Math.min(1, (y - FLOOR.y1) / (FLOOR.y2 - FLOOR.y1))) * 0.48;
+  return 0.97 + Math.max(0, Math.min(1, (y - FLOOR.y1) / (FLOOR.y2 - FLOOR.y1))) * 0.06;
 }
 function spriteScale(y) {
-  return Math.round(depthScale(y) * 4) / 4;
+  return depthScale(y);
 }
 function animationFrame(t, moving, phase = 0) {
   if (moving) return Math.floor(phase / STRIDE_PHASE * WALK_FRAME_COUNT) % WALK_FRAME_COUNT;
