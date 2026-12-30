@@ -37,8 +37,8 @@ ok(html.includes("font-family: 'Courier New'"), "HTML: Pixel-passende Monospace-
 ok(svg.includes('id="geist-nebel"'), "Szene: diskrete Geister- und Nebelschwaden");
 ok(svg.includes('<g id="szene" transform="scale(4)">'), "Szene: grobe Pixel im 320x180-Raster");
 ok(svg.includes('<g id="hotspots" transform="scale(4)">'), "Hotspots bleiben im selben Pixel-Raster");
-ok(P.WALK_FRAME_COUNT === 12, "Zwoelf Gang-Frames pro Ansicht");
-ok(P.IDLE_FRAME_COUNT === 8, "Acht Idle-Frames pro Ansicht");
+ok(P.WALK_FRAME_COUNT === 24, "24 Gang-Frames pro Ansicht");
+ok(P.IDLE_FRAME_COUNT === 16, "16 Idle-Frames pro Ansicht");
 function frameMarkup(prefix, count) {
   return Array.from({ length: count }, (_, i) => {
     const start = svg.indexOf('<g id="' + prefix + '-' + i + '"');
@@ -47,25 +47,25 @@ function frameMarkup(prefix, count) {
   });
 }
 const viewFrames = {
-  side: { walk: frameMarkup("walk-frame", 12), idle: frameMarkup("idle-frame", 8) },
-  front: { walk: frameMarkup("walk-front-frame", 12), idle: frameMarkup("idle-front-frame", 8) },
-  back: { walk: frameMarkup("walk-back-frame", 12), idle: frameMarkup("idle-back-frame", 8) }
+  side: { walk: frameMarkup("walk-frame", 24), idle: frameMarkup("idle-frame", 16) },
+  front: { walk: frameMarkup("walk-front-frame", 24), idle: frameMarkup("idle-front-frame", 16) },
+  back: { walk: frameMarkup("walk-back-frame", 24), idle: frameMarkup("idle-back-frame", 16) }
 };
 for (const [view, frames] of Object.entries(viewFrames)) {
-  ok(frames.walk.every(Boolean) && new Set(frames.walk).size === 12, view + ": zwoelf unterschiedliche Gang-Sprites");
-  ok(frames.idle.every(Boolean) && frames.idle.length === 8, view + ": acht Idle-Sprites");
+  ok(frames.walk.every(Boolean) && new Set(frames.walk).size === 24, view + ": 24 unterschiedliche Gang-Sprites");
+  ok(frames.idle.every(Boolean) && frames.idle.length === 16, view + ": 16 Idle-Sprites");
   ok([...frames.walk, ...frames.idle].every(frame => (frame.match(/<rect\b/g) || []).length >= 20), view + ": alle Sprites bestehen aus ausformulierten Pixel-Clustern");
-  ok([...frames.walk, ...frames.idle].every(frame => frame.includes('transform="scale(4)"') && frame.includes('data-view="' + view + '"')), view + ": einheitliches Pixel-Raster und eindeutige Ansicht");
+  ok([...frames.walk, ...frames.idle].every(frame => frame.includes('transform="scale(2)"') && frame.includes('data-view="' + view + '"')), view + ": einheitliches feines Pixel-Raster und eindeutige Ansicht");
 }
 ok(viewFrames.side.walk[0].includes('class="side-eye"') && viewFrames.front.walk[0].includes('class="front-eye"'), "Seiten- und Vorderansicht besitzen sichtbare Augen");
 ok(!viewFrames.back.walk[0].includes('side-eye') && !viewFrames.back.walk[0].includes('front-eye'), "Rueckansicht zeigt kein Gesicht");
-ok(viewFrames.side.idle[7].includes('eye-closed') && viewFrames.front.idle[7].includes('eye-closed'), "Blinzeln ist in Profil und Vorderansicht vorhanden");
+ok(viewFrames.side.idle[14].includes('eye-closed') && viewFrames.front.idle[14].includes('eye-closed'), "Blinzeln ist in Profil und Vorderansicht vorhanden");
 ok(P.movementView(0, 20) === "front" && P.movementView(0, -20) === "back", "Vertikale Bewegung waehlt Vorder- oder Rueckansicht");
 ok(P.movementView(20, 2) === "side" && P.movementView(-20, -2) === "side", "Ueberwiegende Horizontalbewegung waehlt das Profil");
 ok(P.movementView(0, 0, "back") === "back", "Ohne Bewegung bleibt die letzte Ansicht erhalten");
-ok(P.animationFrame(0, true, Math.PI / 2) === 3 && P.animationFrame(0, true, Math.PI) === 6, "Gangphase waehlt abhaengig von der Strecke die Frames");
+ok(P.animationFrame(0, true, Math.PI / 2) === 6 && P.animationFrame(0, true, Math.PI) === 12, "Gangphase waehlt abhaengig von der Strecke die Frames");
 ok(P.animationFrame(0, true, Math.PI * 2) === 0, "Vollstaendiger Gangzyklus schliesst nahtlos");
-ok(P.animationFrame(0.6, false) === 1 && P.animationFrame(1.1, false) === 2, "Idle-Animation mit 2 Frames/s");
+ok(P.animationFrame(0.6, false) === 2 && P.animationFrame(1.1, false) === 4, "Idle-Animation mit 4 Frames/s");
 ok(P.spriteScale(500) === 0.97 && P.spriteScale(690) === 1.03 && Math.abs(P.spriteScale(595) - 1) < 0.000001, "Kontinuierliche Perspektivskalierung von 0,97 bis 1,03");
 ok(P.spriteScale(501) > P.spriteScale(500) && P.spriteScale(500) !== 0.75, "Perspektivskalierung ohne diskrete Größensprünge");
 
@@ -81,8 +81,8 @@ for (const h of P.HOTSPOTS) {
   ok(svg.includes('id="glow-' + h.id + '"'), h.id + ": Hover-Glow in der SVG vorhanden");
 }
 ok(svg.includes('id="lucius"'), "Figur: Sprite-Container #lucius vorhanden");
-ok(Object.values(viewFrames).every(frames => frames.walk.length === 12 && frames.walk.every(Boolean)), "Figur: zwoelf komplette Gang-Sprites pro Ansicht");
-ok(Object.values(viewFrames).every(frames => frames.idle.length === 8 && frames.idle.every(Boolean)), "Figur: acht komplette Idle-Sprites pro Ansicht");
+ok(Object.values(viewFrames).every(frames => frames.walk.length === 24 && frames.walk.every(Boolean)), "Figur: 24 komplette Gang-Sprites pro Ansicht");
+ok(Object.values(viewFrames).every(frames => frames.idle.length === 16 && frames.idle.every(Boolean)), "Figur: 16 komplette Idle-Sprites pro Ansicht");
 
 console.log("\n== Wegfindung ==");
 function checkPath(label, from, to) {
@@ -125,7 +125,7 @@ ok(st.x - x0 <= P.SPEED * 0.05 + 0.001, "Pro Frame hoechstens SPEED * dt");
 ok(st.phase > 0, "Laufphase schreitet voran (Bein-Animation)");
 let gait = { x: 0, y: 600, dir: 1, phase: 0, path: [{ x: P.STRIDE_LENGTH / 2, y: 600 }], moving: true };
 while (gait.path.length) P.stepMove(gait, 0.05);
-ok(Math.abs(gait.phase - Math.PI) < 0.001 && P.animationFrame(0, true, gait.phase) === 6,
+ok(Math.abs(gait.phase - Math.PI) < 0.001 && P.animationFrame(0, true, gait.phase) === 12,
   "Halber Gangzyklus nach " + (P.STRIDE_LENGTH / 2) + " px: Frame und Zuruecklegung sind gekoppelt");
 st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 100, y: 600 }], moving: true };
 P.stepMove(st, 0.05);
@@ -183,9 +183,9 @@ ok(initialTransform.startsWith("translate(480 680) scale(") && Math.abs(initialS
 ok(domEl("lucius").getAttribute("data-view") === "side", "Lucius startet im Seitenprofil");
 ok(domEl("idle-frame-0").getAttribute("visibility") === "visible" && domEl("walk-frame-0").getAttribute("visibility") === "hidden", "Initial ist genau ein Idle-Sprite sichtbar");
 pendingFrame(500);
-ok(domEl("idle-frame-1").getAttribute("visibility") === "visible" && domEl("idle-frame-0").getAttribute("visibility") === "hidden", "Idle-Atemzug schaltet zum naechsten Vollbild-Sprite");
+ok(domEl("idle-frame-2").getAttribute("visibility") === "visible" && domEl("idle-frame-0").getAttribute("visibility") === "hidden", "Idle-Atemzug schaltet zum naechsten Vollbild-Sprite");
 pendingFrame(3500);
-ok(domEl("idle-frame-7").getAttribute("visibility") === "visible" && domEl("idle-frame-1").getAttribute("visibility") === "hidden", "Blinzeln schaltet zum dafuer gezeichneten Idle-Frame");
+ok(domEl("idle-frame-14").getAttribute("visibility") === "visible" && domEl("idle-frame-2").getAttribute("visibility") === "hidden", "Blinzeln schaltet zum dafuer gezeichneten Idle-Frame");
 const hit = domEl("hit-impluvium");
 hit.listeners.mouseenter();
 ok(domEl("glow-impluvium").getAttribute("opacity") === "1" && domEl("status").textContent === "Impluvium", "Hover zeigt Pixelrahmen und lateinischen Namen");
@@ -193,10 +193,10 @@ hit.listeners.mouseleave();
 ok(domEl("glow-impluvium").getAttribute("opacity") === "0", "Hover-Rahmen wird wieder ausgeblendet");
 hit.listeners.click({ stopPropagation() {} });
 pendingFrame(4000);
-ok(domEl("walk-frame-0").getAttribute("visibility") === "visible" && domEl("idle-frame-7").getAttribute("visibility") === "hidden", "Klick startet den Gang mit dem Kontakt-Sprite");
+ok(domEl("walk-frame-1").getAttribute("visibility") === "visible" && domEl("idle-frame-14").getAttribute("visibility") === "hidden", "Klick startet den Gang mit dem Kontakt-Sprite");
 pendingFrame(4050);
 pendingFrame(4100);
-ok(domEl("walk-frame-1").getAttribute("visibility") === "visible" && domEl("walk-frame-0").getAttribute("visibility") === "hidden", "Zurueckgelegte Strecke schaltet zum naechsten Gang-Sprite");
+ok(domEl("walk-frame-2").getAttribute("visibility") === "visible" && domEl("walk-frame-1").getAttribute("visibility") === "hidden", "Zurueckgelegte Strecke schaltet zum naechsten Gang-Sprite");
 ok(domEl("status").textContent === "Lucius ad impluvium ambulat…", "Klick meldet das Ziel auf Latein");
 
 console.log("\n== Perspektivische HTML-Ansichten ==");
@@ -210,7 +210,7 @@ for (let i = 0; i < 260; i++) {
   pendingFrame(5000 + i * 50);
   const view = domEl("lucius").getAttribute("data-view");
   backViews.add(view);
-  if (view === "back" && (visibleFrame("walk-back-frame-", 12) || visibleFrame("idle-back-frame-", 8))) backSprite = true;
+  if (view === "back" && (visibleFrame("walk-back-frame-", 24) || visibleFrame("idle-back-frame-", 16))) backSprite = true;
 }
 ok(backViews.has("back") && backSprite, "Der Weg nach oben zeigt und rendert die Rueckansicht");
 const frontViews = new Set();
@@ -224,7 +224,7 @@ for (let i = 0; i < 300; i++) {
   const transform = domEl("lucius").getAttribute("transform");
   const scale = transform && transform.match(/scale\([-0-9.]+ ([-0-9.]+)\)/);
   if (scale) perspectiveScales.add(scale[1]);
-  if (view === "front" && (visibleFrame("walk-front-frame-", 12) || visibleFrame("idle-front-frame-", 8))) frontSprite = true;
+  if (view === "front" && (visibleFrame("walk-front-frame-", 24) || visibleFrame("idle-front-frame-", 16))) frontSprite = true;
 }
 ok(frontViews.has("front") && frontSprite, "Der Weg nach unten zeigt und rendert die Vorderansicht");
 const scales = [...perspectiveScales].map(Number);
