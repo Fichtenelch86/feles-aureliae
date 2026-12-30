@@ -35,8 +35,10 @@ for (const [label, source] of [["HTML", html], ["SVG", svg]]) {
 }
 ok(html.includes("font-family: 'Courier New'"), "HTML: Pixel-passende Monospace-Typografie");
 ok(svg.includes('id="geist-nebel"'), "Szene: diskrete Geister- und Nebelschwaden");
-ok(svg.includes('<g id="szene" transform="scale(4)">'), "Szene: grobe Pixel im 320x180-Raster");
-ok(svg.includes('<g id="hotspots" transform="scale(4)">'), "Hotspots bleiben im selben Pixel-Raster");
+ok(svg.includes('<g id="szene" transform="scale(2)">'), "Szene: feines 640x360-Raster");
+ok(svg.includes('<rect x="0" y="0" width="640" height="360" fill="#081a1c"/>'), "Szene: doppelte Detaildichte bei unveränderter Ausgabegroesse");
+ok(svg.includes('<g id="detaillierungen" transform="scale(2)">'), "Detailebene bleibt auf dem gemeinsamen 640x360-Raster");
+ok(svg.includes('<g id="hotspots" transform="scale(2)">'), "Hotspots bleiben im selben feinen Pixel-Raster");
 ok(P.WALK_FRAME_COUNT === 24, "24 Gang-Frames pro Ansicht");
 ok(P.IDLE_FRAME_COUNT === 16, "16 Idle-Frames pro Ansicht");
 function frameMarkup(prefix, count) {
