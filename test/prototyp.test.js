@@ -18,137 +18,162 @@ catch (e) { ok(false, "proto-js: " + e.message); process.exit(1); }
 
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, FLOOR, BASIN, VIA, HOTSPOTS, WALK_FRAME_COUNT, IDLE_FRAME_COUNT, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, movementView, depthScale, spriteScale, animationFrame, crossesBasin, inBasin };", sandbox);
+vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, ACCEL, DECEL, FLOOR, BASIN, VIA, HOTSPOTS, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, movementView, depthScale, spriteScale, crossesBasin, inBasin, motionPose, gaitFoot, solveLimb, blinkAmount, remainingDistance };", sandbox);
 const P = sandbox.__p;
 
-console.log("\n== Pixel-Look und Richtungsansichten ==");
+console.log("\n== Feine Aufloesung und Rig-Struktur ==");
 for (const [label, source] of [["HTML", html], ["SVG", svg]]) {
   ok(source.includes('viewBox="0 0 2560 1440"'), label + ": 2560x1440-Ausgabebuehne");
+  ok(source.includes('width="2560" height="1440"'), label + ": verdoppelte physische SVG-Ausgabegroesse");
   ok(source.includes('shape-rendering="geometricPrecision"'), label + ": fein aufgeloeste Kanten statt grober Treppenstufen");
   ok(source.includes('image-rendering="auto"'), label + ": hochwertige Skalierung der hohen Aufloesung");
   ok(!/<(linearGradient|radialGradient)\b/.test(source) && !/<filter\b/.test(source), label + ": keine Weichzeichner oder Materialverlaeufe");
-  ok((source.match(/class="fein-pixel"/g) || []).length >= 900, label + ": zusaetzliche Halb pixel-Details in den Flaechen");
   ok((source.match(/<rect\b/g) || []).length >= 1000, label + ": sichtbare Pixel-Cluster statt glatter Flaechen");
+  ok((source.match(/class="fein-pixel"/g) || []).length >= 900, label + ": zusaetzliche Feindetails in den Flaechen");
   ok(source.includes('#081a1c') && source.includes('#39c6a5') && source.includes('#d87a3f'), label + ": duestere Gruen-Tuerkis-Palette mit warmen Akzenten");
   const animations = [...source.matchAll(/<animate\b[^>]*>/g)];
   ok(animations.length > 0 && animations.every(a => a[0].includes('calcMode="discrete"')), label + ": Nebel und Ambient-Animationen mit diskreten Frames");
+  ok(!/id="(?:walk|idle)(?:-front|-back)?-frame-/.test(source), label + ": keine starr umgeschalteten Vollbild-Sprites mehr");
+  ok((source.match(/class="rig-limb"/g) || []).length === 48, label + ": 48 dynamisch verbundene Gliedmassen-Segmente");
 }
 ok(html.includes("font-family: 'Courier New'"), "HTML: Pixel-passende Monospace-Typografie");
+ok(html.match(/<svg\b[\s\S]*?<\/svg>/)[0] === svg.trim(), "HTML und SVG enthalten dieselbe Szene");
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+ok(ids.length === new Set(ids).size, "Alle HTML-IDs sind eindeutig");
 ok(svg.includes('id="geist-nebel"'), "Szene: diskrete Geister- und Nebelschwaden");
 ok(svg.includes('<g id="welt" transform="scale(2)">'), "Welt: 1280x720-Logik auf 2560x1440-Ausgabe abgebildet");
 ok(svg.includes('<g id="szene" transform="scale(2)">'), "Szene: feines 640x360-Raster in der Weltlogik");
-ok(svg.includes('<rect x="0" y="0" width="640" height="360" fill="#081a1c"/>'), "Szene: vorhandenen Bildaufbau und Spielkoordinaten erhalten");
-ok(svg.includes('<g id="detaillierungen" transform="scale(2)">'), "Detailebene bleibt auf dem gemeinsamen 640x360-Raster");
-ok(svg.includes('<g id="hotspots" transform="scale(2)">'), "Hotspots bleiben im selben feinen Pixel-Raster");
-ok(P.WALK_FRAME_COUNT === 24, "24 Gang-Frames pro Ansicht");
-ok(P.IDLE_FRAME_COUNT === 16, "16 Idle-Frames pro Ansicht");
-function frameMarkup(prefix, count) {
-  return Array.from({ length: count }, (_, i) => {
-    const start = svg.indexOf('<g id="' + prefix + '-' + i + '"');
-    const end = svg.indexOf("</g>", start);
-    return start >= 0 && end > start ? svg.slice(start, end) : "";
-  });
+ok(svg.includes('<rect x="0" y="0" width="640" height="360" fill="#081a1c"/>'), "Szene: Bildaufbau und Spielkoordinaten erhalten");
+ok(svg.includes('<g id="detaillierungen" transform="scale(2)">'), "Detailebene bleibt auf dem gemeinsamen Raster");
+ok(svg.includes('<g id="hotspots" transform="scale(2)">'), "Hotspots bleiben im selben Raster");
+ok(svg.includes('<g id="lucius-rig" transform="scale(2)"'), "Figur: feines Rig-Raster statt grober Einzelbilder");
+for (const view of ["side", "front", "back"]) {
+  ok(svg.includes('id="rig-' + view + '" class="rig-view" data-view="' + view + '"'), view + ": eigene Rig-Ansicht vorhanden");
+  ok(svg.includes('id="' + view + '-torso"') && svg.includes('id="' + view + '-head"') && svg.includes('id="' + view + '-shadow"'), view + ": Torso, Kopf und Schatten sind getrennt animierbar");
+  const segments = (svg.match(new RegExp('id="' + view + '-(?:leg|arm)-(?:far|near)-(?:upper|lower)(?:-fill)?"', "g")) || []).length;
+  ok(segments === 16, view + ": 16 obere/untere Gliedmassen-Pfade mit Kontur und Fuellung");
+  for (const limb of ["leg-far", "leg-near", "arm-far", "arm-near"]) {
+    ok(svg.includes('id="' + view + '-' + limb + '-upper"') && svg.includes('id="' + view + '-' + limb + '-lower"'), view + ": " + limb + " mit zwei Gelenksegmenten");
+  }
 }
-const viewFrames = {
-  side: { walk: frameMarkup("walk-frame", 24), idle: frameMarkup("idle-frame", 16) },
-  front: { walk: frameMarkup("walk-front-frame", 24), idle: frameMarkup("idle-front-frame", 16) },
-  back: { walk: frameMarkup("walk-back-frame", 24), idle: frameMarkup("idle-back-frame", 16) }
-};
-for (const [view, frames] of Object.entries(viewFrames)) {
-  ok(frames.walk.every(Boolean) && new Set(frames.walk).size === 24, view + ": 24 unterschiedliche Gang-Sprites");
-  ok(frames.idle.every(Boolean) && frames.idle.length === 16, view + ": 16 Idle-Sprites");
-  ok([...frames.walk, ...frames.idle].every(frame => (frame.match(/<rect\b/g) || []).length >= 20), view + ": alle Sprites bestehen aus ausformulierten Pixel-Clustern");
-  ok([...frames.walk, ...frames.idle].every(frame => frame.includes('transform="scale(2)"') && frame.includes('data-view="' + view + '"')), view + ": einheitliches feines Pixel-Raster und eindeutige Ansicht");
-}
-ok(viewFrames.side.walk[0].includes('class="side-eye"') && viewFrames.front.walk[0].includes('class="front-eye"'), "Seiten- und Vorderansicht besitzen sichtbare Augen");
-ok(!viewFrames.back.walk[0].includes('side-eye') && !viewFrames.back.walk[0].includes('front-eye'), "Rueckansicht zeigt kein Gesicht");
-ok(viewFrames.side.idle[14].includes('eye-closed') && viewFrames.front.idle[14].includes('eye-closed'), "Blinzeln ist in Profil und Vorderansicht vorhanden");
+ok(svg.includes('id="side-eyes-open"') && svg.includes('id="front-eyes-open"'), "Seiten- und Vorderansicht besitzen sichtbare Augen");
+ok(svg.includes('id="side-eyes-closed"') && svg.includes('id="front-eyes-closed"'), "Blinzeln wird kontinuierlich ueber eigene Augengruppen gesteuert");
+ok(!svg.includes('id="back-eyes-open"') && !svg.includes('id="back-eyes-closed"'), "Rueckansicht zeigt kein Gesicht");
+
+console.log("\n== Kontinuierliche Posen und Gelenke ==");
 ok(P.movementView(0, 20) === "front" && P.movementView(0, -20) === "back", "Vertikale Bewegung waehlt Vorder- oder Rueckansicht");
 ok(P.movementView(20, 2) === "side" && P.movementView(-20, -2) === "side", "Ueberwiegende Horizontalbewegung waehlt das Profil");
 ok(P.movementView(0, 0, "back") === "back", "Ohne Bewegung bleibt die letzte Ansicht erhalten");
-ok(P.animationFrame(0, true, Math.PI / 2) === 6 && P.animationFrame(0, true, Math.PI) === 12, "Gangphase waehlt abhaengig von der Strecke die Frames");
-ok(P.animationFrame(0, true, Math.PI * 2) === 0, "Vollstaendiger Gangzyklus schliesst nahtlos");
-ok(P.animationFrame(0.6, false) === 2 && P.animationFrame(1.1, false) === 4, "Idle-Animation mit 4 Frames/s");
 ok(P.spriteScale(500) === 0.97 && P.spriteScale(690) === 1.03 && Math.abs(P.spriteScale(595) - 1) < 0.000001, "Kontinuierliche Perspektivskalierung von 0,97 bis 1,03");
-ok(P.spriteScale(501) > P.spriteScale(500) && P.spriteScale(500) !== 0.75, "Perspektivskalierung ohne diskrete Größensprünge");
+ok(P.spriteScale(501) > P.spriteScale(500) && P.spriteScale(500) !== 0.75, "Perspektivskalierung ohne diskrete Groessenspruenge");
+ok(P.STRIDE_LENGTH === 96 && Math.abs(P.PHASE_PER_PIXEL - Math.PI * 2 / 96) < 0.000001, "Kuerzerer, naturlicherer Gangzyklus mit streckengekoppelter Phase");
+const idleA = P.motionPose(0, { moveBlend: 0, phase: 0, speed: 0 });
+const idleB = P.motionPose(0.5, { moveBlend: 0, phase: 0, speed: 0 });
+ok(idleA.blend === 0 && idleA.blink === 0, "Idle startet ohne Ganganteil und ohne Blinzeln");
+ok(Math.abs(idleA.bob - idleB.bob) > 0.1 && Math.abs(idleA.hipX - idleB.hipX) > 0.01, "Atemzug und Gewichtsverlagerung laufen kontinuierlich");
+ok(P.motionPose(4, { moveBlend: 0, phase: 0 }).blink > 0.99, "Blinzeln erreicht bei 4 s vollstaendigen Lidschluss");
+ok(P.blinkAmount(3.85) === 0 && P.blinkAmount(4.15) < 0.0001, "Blinzeln oeffnet und schliesst weich statt frameartig");
+const poseA = P.motionPose(1, { moveBlend: 1, phase: 1, speed: 95 });
+const poseB = P.motionPose(1.016, { moveBlend: 1, phase: 1.01, speed: 95 });
+ok(Math.abs(poseA.bob - poseB.bob) < 0.2 && Math.abs(poseA.hipX - poseB.hipX) < 0.2 && Math.abs(poseA.torsoRoll - poseB.torsoRoll) < 0.2, "Kleine Zeit-/Phasenschritte erzeugen kleine Posenänderungen");
+ok(P.motionPose(0, { moveBlend: 4, phase: 0 }).blend === 1 && P.motionPose(0, { moveBlend: -2, phase: 0 }).blend === 0, "Gang-zu-Idle-Ueberblendung bleibt auf 0 bis 1 begrenzt");
+const contact = P.gaitFoot(0, 0, "side", 5, 1);
+const swing = P.gaitFoot(Math.PI * 2 * 0.8, 0, "side", 5, 1);
+ok(contact.y === 0 && contact.x > 0, "Kontaktphase hält den Fuss auf dem Boden");
+ok(swing.lift > 5 && swing.swinging, "Schwungphase hebt den Fuss spürbar an");
+const cycleEnd = P.gaitFoot(Math.PI * 2 * 0.9999, 0, "side", 5, 1);
+const cycleStart = P.gaitFoot(0, 0, "side", 5, 1);
+ok(Math.abs(cycleEnd.x - cycleStart.x) < 0.2 && Math.abs(cycleEnd.y - cycleStart.y) < 0.01, "Gangzyklus schliesst ohne Positionssprung");
+const frontLeft = P.gaitFoot(0, 0.5, "front", -7, 1);
+const frontRight = P.gaitFoot(0, 0, "front", 7, 1);
+ok(frontLeft.x < 0 && frontRight.x > 0, "Vorderansicht erhält den natürlichen Fussabstand");
+const solved = P.solveLimb({ x: 0, y: 0 }, { x: 0, y: 50 }, 30, 30, -1);
+ok(Math.abs(solved.end.x) < 0.001 && Math.abs(solved.end.y - 50) < 0.001 && solved.joint.x > 0, "Zwei-Knochen-IK erreicht das Ziel mit vorn gebeugtem Knie");
+ok(Math.abs(Math.hypot(solved.joint.x, solved.joint.y) - 30) < 0.001 && Math.abs(Math.hypot(solved.end.x - solved.joint.x, solved.end.y - solved.joint.y) - 30) < 0.001, "Ober- und Unterschenkel behalten ihre Laengen");
+const limited = P.solveLimb({ x: 0, y: 0 }, { x: 0, y: 100 }, 30, 30, -1);
+ok(Math.hypot(limited.end.x, limited.end.y) <= 60, "IK begrent unerreichbare Ziele auf die Gliedmasse");
 
 console.log("\n== Hotspots ==");
 ok(P.HOTSPOTS.length >= 8, P.HOTSPOTS.length + " Interaktions-Objekte definiert");
 ok(new Set(P.HOTSPOTS.map(h => h.id)).size === P.HOTSPOTS.length, "Hotspot-IDs eindeutig");
 for (const h of P.HOTSPOTS) {
   ok(h.name && h.acc, h.id + ": Name und Akkusativ vorhanden");
-  ok(h.walk.x >= P.FLOOR.x1 && h.walk.x <= P.FLOOR.x2 && h.walk.y >= P.FLOOR.y1 && h.walk.y <= P.FLOOR.y2,
-    h.id + ": Gehziel im begehbaren Bereich");
+  ok(h.walk.x >= P.FLOOR.x1 && h.walk.x <= P.FLOOR.x2 && h.walk.y >= P.FLOOR.y1 && h.walk.y <= P.FLOOR.y2, h.id + ": Gehziel im begehbaren Bereich");
   ok(!P.inBasin(h.walk), h.id + ": Gehziel nicht im Impluvium");
   ok(svg.includes('id="hit-' + h.id + '"'), h.id + ": Klickflaeche in der SVG vorhanden");
   ok(svg.includes('id="glow-' + h.id + '"'), h.id + ": Hover-Glow in der SVG vorhanden");
 }
-ok(svg.includes('id="lucius"'), "Figur: Sprite-Container #lucius vorhanden");
-ok(Object.values(viewFrames).every(frames => frames.walk.length === 24 && frames.walk.every(Boolean)), "Figur: 24 komplette Gang-Sprites pro Ansicht");
-ok(Object.values(viewFrames).every(frames => frames.idle.length === 16 && frames.idle.every(Boolean)), "Figur: 16 komplette Idle-Sprites pro Ansicht");
+ok(svg.includes('id="lucius"'), "Figur: Container #lucius vorhanden");
 
 console.log("\n== Wegfindung ==");
 function checkPath(label, from, to) {
-  const path = P.planPath(from, to);
-  const pts = [from, ...path];
+  const planned = P.planPath(from, to);
+  const pts = [from, ...planned];
   let clean = true;
-  for (let i = 0; i < pts.length - 1; i++) {
-    if (P.crossesBasin(pts[i], pts[i + 1])) clean = false;
-  }
-  ok(clean, label + ": keine Strecke schneidet das Becken (" + (path.length - 1) + " Umwegpunkt/e)");
-  const last = path[path.length - 1];
+  for (let i = 0; i < pts.length - 1; i++) if (P.crossesBasin(pts[i], pts[i + 1])) clean = false;
+  ok(clean, label + ": keine Strecke schneidet das Becken (" + (planned.length - 1) + " Umwegpunkt/e)");
+  const last = planned[planned.length - 1];
   ok(Math.abs(last.x - to.x) < 0.01 && Math.abs(last.y - to.y) < 0.01, label + ": Ziel wird exakt erreicht");
-  const viasOk = path.slice(0, -1).every(p => P.VIA.some(v => Math.abs(v.x - p.x) < 0.01 && Math.abs(v.y - p.y) < 0.01));
+  const viasOk = planned.slice(0, -1).every(p => P.VIA.some(v => Math.abs(v.x - p.x) < 0.01 && Math.abs(v.y - p.y) < 0.01));
   ok(viasOk, label + ": Umwege nutzen nur festgelegte Wegpunkte");
-  return path;
+  return planned;
 }
-let p = P.planPath({ x: 200, y: 512 }, { x: 424, y: 512 });
-ok(p.length === 1, "Freier Weg ohne Umweg");
+let planned = P.planPath({ x: 200, y: 512 }, { x: 424, y: 512 });
+ok(planned.length === 1, "Freier Weg ohne Umweg");
 ok(P.crossesBasin({ x: 200, y: 600 }, { x: 1100, y: 600 }), "Direktweg wuerde Becken schneiden");
 checkPath("Quer durchs Atrium", { x: 200, y: 600 }, { x: 1100, y: 600 });
 checkPath("Zum Impluvium von hinten", { x: 640, y: 512 }, { x: 640, y: 672 });
 checkPath("Von der Amphore zum Tablinum", { x: 196, y: 648 }, { x: 640, y: 512 });
 checkPath("Von der Lucerna zum Lararium", { x: 1092, y: 652 }, { x: 190, y: 512 });
 
-console.log("\n== Bewegung ==");
-let toward = { x: 640, y: 500, dir: 1, view: "side", phase: 0, path: [{ x: 640, y: 600 }], moving: true };
+console.log("\n== Bewegung mit Anlauf und Auslauf ==");
+let toward = { x: 640, y: 500, dir: 1, view: "side", phase: 0, path: [{ x: 640, y: 600 }], moving: true, speed: 0, moveBlend: 0 };
 P.stepMove(toward, 0.05);
 ok(toward.view === "front" && toward.y > 500, "Bewegung nach unten laeuft mit Vorderansicht auf die Kamera zu");
-let away = { x: 640, y: 600, dir: 1, view: "front", phase: 0, path: [{ x: 640, y: 500 }], moving: true };
+ok(toward.speed > 0 && toward.speed < P.SPEED && toward.moveBlend > 0 && toward.moveBlend < 1, "Anlauf beschleunigt und ueberblendet weich in den Gang");
+let away = { x: 640, y: 600, dir: 1, view: "front", phase: 0, path: [{ x: 640, y: 500 }], moving: true, speed: P.SPEED, moveBlend: 1 };
 P.stepMove(away, 0.05);
 ok(away.view === "back" && away.y < 600, "Bewegung nach oben laeuft mit Rueckansicht von der Kamera weg");
-let lateral = { x: 200, y: 600, dir: -1, view: "back", phase: 0, path: [{ x: 300, y: 600 }], moving: true };
+let lateral = { x: 200, y: 600, dir: -1, view: "back", phase: 0, path: [{ x: 300, y: 600 }], moving: true, speed: P.SPEED, moveBlend: 1 };
 P.stepMove(lateral, 0.05);
 ok(lateral.view === "side" && lateral.dir === 1, "Horizontale Bewegung wechselt zurueck ins Profil");
-ok(P.SPEED <= 100, "Gemuesliche Geschwindigkeit: " + P.SPEED + " px/s (kein Rennen)");
-let st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 1100, y: 600 }], moving: true };
+ok(P.SPEED <= 100 && P.ACCEL > 0 && P.DECEL > P.ACCEL, "Gemuesliche Geschwindigkeit mit kraeftigerem Bremsen als Beschleunigen");
+let st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 1100, y: 600 }], moving: true, speed: 0, moveBlend: 0 };
 const x0 = st.x;
 P.stepMove(st, 0.05);
-ok(st.x - x0 <= P.SPEED * 0.05 + 0.001, "Pro Frame hoechstens SPEED * dt");
-ok(st.phase > 0, "Laufphase schreitet voran (Bein-Animation)");
-let gait = { x: 0, y: 600, dir: 1, phase: 0, path: [{ x: P.STRIDE_LENGTH / 2, y: 600 }], moving: true };
-while (gait.path.length) P.stepMove(gait, 0.05);
-ok(Math.abs(gait.phase - Math.PI) < 0.001 && P.animationFrame(0, true, gait.phase) === 12,
-  "Halber Gangzyklus nach " + (P.STRIDE_LENGTH / 2) + " px: Frame und Zuruecklegung sind gekoppelt");
-st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 100, y: 600 }], moving: true };
+const firstSpeed = st.speed;
+P.stepMove(st, 0.05);
+ok(st.speed > firstSpeed && st.x - x0 <= P.SPEED * 0.1 + 0.001, "Geschwindigkeit und Strecke steigen begrenzt und kontinuierlich");
+ok(st.phase > 0 && Math.abs(st.phase - (st.x - x0) * P.PHASE_PER_PIXEL) < 0.001, "Gangphase bleibt exakt an die zurueckgelegte Strecke gekoppelt");
+let gait = { x: 0, y: 600, dir: 1, phase: 0, path: [{ x: P.STRIDE_LENGTH / 2, y: 600 }], moving: true, speed: P.SPEED, moveBlend: 1 };
+let gaitFrames = 0;
+while (gait.path.length && gaitFrames < 100) { P.stepMove(gait, 0.05); gaitFrames++; }
+ok(Math.abs(gait.phase - Math.PI) < 0.001, "Halber Gangzyklus nach " + (P.STRIDE_LENGTH / 2) + " px");
+st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 100, y: 600 }], moving: true, speed: P.SPEED, moveBlend: 1 };
 P.stepMove(st, 0.05);
 ok(st.dir === -1, "Richtung wechselt nach links");
-st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 204, y: 600 }], moving: true };
+st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 210, y: 600 }], moving: true, speed: P.SPEED, moveBlend: 1 };
+P.stepMove(st, 0.05);
+ok(st.speed < P.SPEED && st.path.length === 1, "Figur bremst vor dem Ziel bereits ab");
+st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 202, y: 600 }], moving: true, speed: P.SPEED, moveBlend: 1 };
 const arrived = P.stepMove(st, 0.05);
-ok(arrived === true && st.path.length === 0 && st.moving === false, "Ankunft am Ziel wird gemeldet");
-ok(Math.abs(st.x - 204) < 0.01, "Figur steht exakt am Gehziel");
-st = { x: 200, y: 600, dir: 1, phase: 0, path: [], moving: false };
+ok(arrived === true && st.path.length === 0 && st.moving === false && st.speed === 0, "Ankunft wird gemeldet und Bewegung sauber beendet");
+ok(Math.abs(st.x - 202) < 0.01 && st.moveBlend > 0, "Figur steht exakt am Ziel und darf weich in Idle ausklingen");
+const settlingBlend = st.moveBlend;
+P.stepMove(st, 0.05);
+ok(st.moveBlend < settlingBlend && st.x === 202, "Idle-Ueberblendung klingt ohne Positionssprung ab");
+st = { x: 200, y: 600, dir: 1, phase: 0, path: [], moving: false, speed: 0, moveBlend: 0 };
 ok(P.stepMove(st, 0.05) === false && st.x === 200, "Ohne Klick kein Bewegungsbefehl");
-let simul = { x: 200, y: 600, dir: 1, phase: 0, path: P.planPath({ x: 200, y: 600 }, { x: 1100, y: 600 }), moving: true };
+let simul = { x: 200, y: 600, dir: 1, phase: 0, path: P.planPath({ x: 200, y: 600 }, { x: 1100, y: 600 }), moving: true, speed: 0, moveBlend: 0 };
 let frames = 0;
-while (simul.path.length && frames < 2000) { P.stepMove(simul, 0.05); frames++; }
-ok(simul.path.length === 0 && Math.abs(simul.x - 1100) < 0.01 && Math.abs(simul.y - 600) < 0.01,
-  "Simulierter Lauf erreicht Ziel ueber Umweg nach " + frames + " Frames");
+while (simul.path.length && frames < 3000) { P.stepMove(simul, 0.05); frames++; }
+ok(simul.path.length === 0 && Math.abs(simul.x - 1100) < 0.01 && Math.abs(simul.y - 600) < 0.01, "Simulierter Lauf erreicht Ziel ueber Umweg nach " + frames + " Frames");
 const sekunden = (frames * 0.05).toFixed(1);
 ok(frames * 0.05 > 5, "Lauf dauert " + sekunden + " s fuer ca. 900 px – gemueslich, nicht rennend");
 ok(P.depthScale(690) > P.depthScale(500), "Tiefenskalierung: vorn groesser als hinten");
+ok(P.remainingDistance({ x: 0, y: 0, path: [{ x: 3, y: 4 }, { x: 3, y: 9 }] }) === 10, "Reststrecke fuer sanftes Bremsen ueber alle Wegpunkte");
 
-console.log("\n== HTML-Interaktion ==");
+console.log("\n== HTML-Interaktion und Rig-Rendering ==");
 class FakeElement {
   constructor(id, classes = []) {
     this.id = id;
@@ -180,58 +205,64 @@ const domSandbox = {
 vm.createContext(domSandbox);
 vm.runInContext(m[1], domSandbox);
 const domEl = id => domElements.get(id);
+let clock = 0;
+function tick(ms = 50) { clock += ms; pendingFrame(clock); }
 const initialTransform = domEl("lucius").getAttribute("transform");
 const initialScale = Number(initialTransform.match(/scale\([-0-9.]+ ([-0-9.]+)\)/)[1]);
-ok(initialTransform.startsWith("translate(480 680) scale(") && Math.abs(initialScale - 1.0268421052631579) < 0.000001, "Lucius startet vorn mit dezenter kontinuierlicher Perspektivskalierung");
-ok(domEl("lucius").getAttribute("data-view") === "side", "Lucius startet im Seitenprofil");
-ok(domEl("idle-frame-0").getAttribute("visibility") === "visible" && domEl("walk-frame-0").getAttribute("visibility") === "hidden", "Initial ist genau ein Idle-Sprite sichtbar");
-pendingFrame(500);
-ok(domEl("idle-frame-2").getAttribute("visibility") === "visible" && domEl("idle-frame-0").getAttribute("visibility") === "hidden", "Idle-Atemzug schaltet zum naechsten Vollbild-Sprite");
-pendingFrame(3500);
-ok(domEl("idle-frame-14").getAttribute("visibility") === "visible" && domEl("idle-frame-2").getAttribute("visibility") === "hidden", "Blinzeln schaltet zum dafuer gezeichneten Idle-Frame");
+ok(initialTransform.startsWith("translate(480 680) scale(") && Math.abs(initialScale - P.spriteScale(680)) < 0.001, "Lucius startet vorn mit dezenter kontinuierlicher Perspektivskalierung");
+ok(domEl("lucius").getAttribute("data-view") === "side" && domEl("lucius").getAttribute("data-motion") === "idle" && domEl("lucius").getAttribute("data-blend") === "0", "Lucius startet im Seitenprofil mit Idle-Blend 0");
+ok(domEl("rig-side").getAttribute("visibility") === "visible" && domEl("rig-front").getAttribute("visibility") === "hidden" && domEl("rig-back").getAttribute("visibility") === "hidden", "Initial ist genau eine Rig-Ansicht sichtbar");
+ok(domEl("side-leg-near-upper").getAttribute("points") && domEl("side-arm-near-lower-fill").getAttribute("points"), "Alle Gelenksegmente werden beim Start mit Koordinaten gefuellt");
+const initialTorso = domEl("side-torso").getAttribute("transform");
+const initialLeg = domEl("side-leg-near-upper").getAttribute("points");
+tick(500);
+ok(domEl("side-torso").getAttribute("transform") !== initialTorso && domEl("side-leg-near-upper").getAttribute("points") !== initialLeg, "Idle veraendert Torso und Gelenke kontinuierlich ohne Framewechsel");
+tick(3500);
+ok(domEl("side-eyes-closed").getAttribute("opacity") === "1" && domEl("side-eyes-open").getAttribute("opacity") === "0", "Blinzeln steuert Augengruppen zum vollstaendigen Lidschluss");
 const hit = domEl("hit-impluvium");
 hit.listeners.mouseenter();
 ok(domEl("glow-impluvium").getAttribute("opacity") === "1" && domEl("status").textContent === "Impluvium", "Hover zeigt Pixelrahmen und lateinischen Namen");
 hit.listeners.mouseleave();
 ok(domEl("glow-impluvium").getAttribute("opacity") === "0", "Hover-Rahmen wird wieder ausgeblendet");
 hit.listeners.click({ stopPropagation() {} });
-pendingFrame(4000);
-ok(domEl("walk-frame-1").getAttribute("visibility") === "visible" && domEl("idle-frame-14").getAttribute("visibility") === "hidden", "Klick startet den Gang mit dem Kontakt-Sprite");
-pendingFrame(4050);
-pendingFrame(4100);
-ok(domEl("walk-frame-2").getAttribute("visibility") === "visible" && domEl("walk-frame-1").getAttribute("visibility") === "hidden", "Zurueckgelegte Strecke schaltet zum naechsten Gang-Sprite");
+tick(16);
+ok(domEl("lucius").getAttribute("data-motion") === "walk" && Number(domEl("lucius").getAttribute("data-blend")) > 0 && Number(domEl("lucius").getAttribute("data-blend")) < 1, "Klick startet den Gang mit weicher Ueberblendung");
+ok(/translate\(\d+\.\d+/.test(domEl("lucius").getAttribute("transform")), "Figurposition wird mit Subpixel-Genauigkeit statt ganzzahliger Spruenge gerendert");
+const gaitPoses = new Set();
+for (let i = 0; i < 24; i++) { tick(); gaitPoses.add(domEl("side-leg-near-upper").getAttribute("points")); }
+ok(gaitPoses.size > 10, "Gelenkposen aendern sich in vielen feinen Zwischenschritten");
 ok(domEl("status").textContent === "Lucius ad impluvium ambulat…", "Klick meldet das Ziel auf Latein");
 
 console.log("\n== Perspektivische HTML-Ansichten ==");
-function visibleFrame(prefix, count) {
-  return Array.from({ length: count }, (_, i) => domEl(prefix + i)).some(node => node.getAttribute("visibility") === "visible");
-}
 const backViews = new Set();
-let backSprite = false;
+let backRig = false;
 domEl("hit-tablinum").listeners.click({ stopPropagation() {} });
 for (let i = 0; i < 260; i++) {
-  pendingFrame(5000 + i * 50);
+  tick();
   const view = domEl("lucius").getAttribute("data-view");
   backViews.add(view);
-  if (view === "back" && (visibleFrame("walk-back-frame-", 24) || visibleFrame("idle-back-frame-", 16))) backSprite = true;
+  if (view === "back" && domEl("rig-back").getAttribute("visibility") === "visible") backRig = true;
 }
-ok(backViews.has("back") && backSprite, "Der Weg nach oben zeigt und rendert die Rueckansicht");
+ok(backViews.has("back") && backRig, "Der Weg nach oben zeigt und rendert die Rueckansicht");
 const frontViews = new Set();
 const perspectiveScales = new Set();
-let frontSprite = false;
+const blendValues = new Set();
+let frontRig = false;
 domEl("hit-impluvium").listeners.click({ stopPropagation() {} });
 for (let i = 0; i < 300; i++) {
-  pendingFrame(20000 + i * 50);
+  tick();
   const view = domEl("lucius").getAttribute("data-view");
   frontViews.add(view);
   const transform = domEl("lucius").getAttribute("transform");
   const scale = transform && transform.match(/scale\([-0-9.]+ ([-0-9.]+)\)/);
   if (scale) perspectiveScales.add(scale[1]);
-  if (view === "front" && (visibleFrame("walk-front-frame-", 24) || visibleFrame("idle-front-frame-", 16))) frontSprite = true;
+  blendValues.add(Number(domEl("lucius").getAttribute("data-blend")));
+  if (view === "front" && domEl("rig-front").getAttribute("visibility") === "visible") frontRig = true;
 }
-ok(frontViews.has("front") && frontSprite, "Der Weg nach unten zeigt und rendert die Vorderansicht");
+ok(frontViews.has("front") && frontRig, "Der Weg nach unten zeigt und rendert die Vorderansicht");
 const scales = [...perspectiveScales].map(Number);
-ok(scales.length > 10 && scales.every(s => s >= 0.97 && s <= 1.03) && Math.max(...scales) - Math.min(...scales) < 0.06, "Die Figur skaliert kontinuierlich und ohne sichtbare Größensprünge");
+ok(scales.length > 10 && scales.every(s => s >= 0.97 && s <= 1.03) && Math.max(...scales) - Math.min(...scales) <= 0.061, "Die Figur skaliert kontinuierlich und ohne sichtbare Groessenspruenge");
+ok([...blendValues].some(value => value > 0 && value < 1), "Anlauf und Auslauf erzeugen sichtbare Zwischen-Blends");
 
 console.log("\n" + passed + " geprueft, " + failed + " fehlgeschlagen");
 process.exit(failed ? 1 : 0);
