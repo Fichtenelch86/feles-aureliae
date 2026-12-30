@@ -40,3 +40,4 @@ Die Spiellogik und die Engine sind durch Node-Tests abgesichert
 node test/villa.test.js       # Syntax, Szenen-Integrität, kompletter Quest-Durchlauf
 node test/villa.dom.test.js   # Engine-Smoke-Test: Rendering, Klicks, Bewegung, Szenenwechsel
 ```
+Der Atrium-Prototyp enthält jetzt feinere Pixel-Animationen.
