@@ -18,8 +18,27 @@ catch (e) { ok(false, "proto-js: " + e.message); process.exit(1); }
 
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, FLOOR, BASIN, VIA, HOTSPOTS, planPath, stepMove, depthScale, crossesBasin, inBasin };", sandbox);
+vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, FLOOR, BASIN, VIA, HOTSPOTS, WALK_POSES, IDLE_POSES, planPath, stepMove, depthScale, spriteScale, animationFrame, crossesBasin, inBasin };", sandbox);
 const P = sandbox.__p;
+
+console.log("\n== Pixelstil und Animation ==");
+for (const [label, source] of [["HTML", html], ["SVG", svg]]) {
+  ok(source.includes('viewBox="0 0 320 180"'), label + ": echte 320x180-Pixelbuehne");
+  ok(source.includes('shape-rendering="crispEdges"'), label + ": harte Pixelkanten");
+  ok(!/<(linearGradient|radialGradient|filter)\b/.test(source), label + ": keine weichen Verlaeufe oder Filter");
+  const animations = [...source.matchAll(/<animate\b[^>]*>/g)];
+  ok(animations.length > 0 && animations.every(a => a[0].includes('calcMode="discrete"')), label + ": alle Ambient-Animationen mit diskreten Frames");
+}
+ok(html.includes("image-rendering: pixelated"), "HTML: Nearest-Neighbor-Skalierung");
+ok(P.WALK_POSES.length === 4, "Vier diskrete Laufphasen");
+ok(P.IDLE_POSES.length === 2, "Zwei diskrete Idle-Phasen");
+for (const [index, pose] of [...P.WALK_POSES, ...P.IDLE_POSES].entries()) {
+  const values = Object.values(pose).flat();
+  ok(values.every(Number.isInteger), "Pose " + index + ": nur ganzzahlige Pixel-Offsets");
+}
+ok(P.animationFrame(0.13, true) === 1 && P.animationFrame(0.25, true) === 2, "Laufanimation mit 8 Frames/s");
+ok(P.animationFrame(0.6, false) === 1 && P.animationFrame(1.1, false) === 0, "Idle-Animation mit 2 Frames/s");
+ok(P.spriteScale(500) === 0.75 && P.spriteScale(690) === 1, "Tiefenskalierung in diskreten Sprite-Stufen");
 
 console.log("\n== Hotspots ==");
 ok(P.HOTSPOTS.length >= 8, P.HOTSPOTS.length + " Interaktions-Objekte definiert");
@@ -83,6 +102,55 @@ ok(simul.path.length === 0 && Math.abs(simul.x - 1100) < 0.01 && Math.abs(simul.
 const sekunden = (frames * 0.05).toFixed(1);
 ok(frames * 0.05 > 5, "Lauf dauert " + sekunden + " s fuer ca. 900 px – gemueslich, nicht rennend");
 ok(P.depthScale(690) > P.depthScale(500), "Tiefenskalierung: vorn groesser als hinten");
+
+console.log("\n== HTML-Interaktion ==");
+class FakeElement {
+  constructor(id, classes = []) {
+    this.id = id;
+    this.attributes = {};
+    this.listeners = {};
+    this.textContent = "";
+    this.classList = { contains: name => classes.includes(name) };
+  }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name]; }
+  addEventListener(name, fn) { this.listeners[name] = fn; }
+}
+const domElements = new Map();
+for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
+  const id = match[1];
+  const classes = id.startsWith("hit-") ? ["hotspot"] : id.startsWith("glow-") ? ["glow"] : [];
+  domElements.set(id, new FakeElement(id, classes));
+}
+const domSvg = new FakeElement("svg");
+let pendingFrame = null;
+const domSandbox = {
+  document: {
+    readyState: "complete",
+    querySelector: selector => selector === "#buehne svg" ? domSvg : null,
+    getElementById: id => domElements.get(id) || null
+  },
+  requestAnimationFrame: fn => { pendingFrame = fn; }
+};
+vm.createContext(domSandbox);
+vm.runInContext(m[1], domSandbox);
+const domEl = id => domElements.get(id);
+ok(domEl("lucius").getAttribute("transform") === "translate(120 170) scale(1 1)", "Lucius startet auf dem Pixelraster");
+pendingFrame(3500);
+ok(domEl("l-eye-closed").getAttribute("visibility") === "visible" && domEl("l-eye-open").getAttribute("visibility") === "hidden", "Idle-Blinzeln schaltet zwischen diskreten Augen-Sprites");
+ok(domEl("l-body").getAttribute("transform") === "translate(0 -1)", "Idle-Atemzug nutzt die zweite Sprite-Phase");
+const hit = domEl("hit-impluvium");
+hit.listeners.mouseenter();
+ok(domEl("glow-impluvium").getAttribute("opacity") === "1" && domEl("status").textContent === "Impluvium", "Hover zeigt Pixelrahmen und lateinischen Namen");
+hit.listeners.mouseleave();
+ok(domEl("glow-impluvium").getAttribute("opacity") === "0", "Hover-Rahmen wird wieder ausgeblendet");
+hit.listeners.click({ stopPropagation() {} });
+pendingFrame(4000);
+const firstLeg = domEl("l-legL").getAttribute("transform");
+pendingFrame(4125);
+const secondLeg = domEl("l-legL").getAttribute("transform");
+ok(firstLeg === "translate(-5 -14)" && secondLeg === "translate(-3 -14)", "Klick startet den Lauf und schaltet nach 125 ms die Sprite-Phase");
+ok(domEl("status").textContent === "Lucius ad impluvium ambulat…", "Klick meldet das Ziel auf Latein");
 
 console.log("\n" + passed + " geprueft, " + failed + " fehlgeschlagen");
 process.exit(failed ? 1 : 0);
