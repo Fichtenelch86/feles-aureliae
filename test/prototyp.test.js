@@ -18,26 +18,36 @@ catch (e) { ok(false, "proto-js: " + e.message); process.exit(1); }
 
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, FLOOR, BASIN, VIA, HOTSPOTS, WALK_POSES, IDLE_POSES, planPath, stepMove, depthScale, spriteScale, animationFrame, crossesBasin, inBasin };", sandbox);
+vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, FLOOR, BASIN, VIA, HOTSPOTS, WALK_FRAME_COUNT, IDLE_FRAME_COUNT, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, depthScale, spriteScale, animationFrame, crossesBasin, inBasin };", sandbox);
 const P = sandbox.__p;
 
 console.log("\n== Pixelstil und Animation ==");
 for (const [label, source] of [["HTML", html], ["SVG", svg]]) {
-  ok(source.includes('viewBox="0 0 320 180"'), label + ": echte 320x180-Pixelbuehne");
+  ok(source.includes('viewBox="0 0 640 360"'), label + ": echte 640x360-Pixelbuehne");
   ok(source.includes('shape-rendering="crispEdges"'), label + ": harte Pixelkanten");
   ok(!/<(linearGradient|radialGradient|filter)\b/.test(source), label + ": keine weichen Verlaeufe oder Filter");
   const animations = [...source.matchAll(/<animate\b[^>]*>/g)];
   ok(animations.length > 0 && animations.every(a => a[0].includes('calcMode="discrete"')), label + ": alle Ambient-Animationen mit diskreten Frames");
 }
 ok(html.includes("image-rendering: pixelated"), "HTML: Nearest-Neighbor-Skalierung");
-ok(P.WALK_POSES.length === 4, "Vier diskrete Laufphasen");
-ok(P.IDLE_POSES.length === 2, "Zwei diskrete Idle-Phasen");
-for (const [index, pose] of [...P.WALK_POSES, ...P.IDLE_POSES].entries()) {
-  const values = Object.values(pose).flat();
-  ok(values.every(Number.isInteger), "Pose " + index + ": nur ganzzahlige Pixel-Offsets");
+ok(svg.includes('id="detaillierungen"'), "Eigene feine Detailebene fuer Holz, Putz, Fresken, Mosaik und Requisiten");
+ok(P.WALK_FRAME_COUNT === 12, "Zwoelf ausformulierte Gang-Sprites");
+ok(P.IDLE_FRAME_COUNT === 8, "Acht Idle-Sprites inklusive Blinzeln");
+function frameMarkup(prefix, count) {
+  return Array.from({ length: count }, (_, i) => {
+    const start = svg.indexOf('<g id="' + prefix + '-' + i + '"');
+    const end = svg.indexOf("</g>", start);
+    return start >= 0 && end > start ? svg.slice(start, end) : "";
+  });
 }
-ok(P.animationFrame(0.13, true) === 1 && P.animationFrame(0.25, true) === 2, "Laufanimation mit 8 Frames/s");
-ok(P.animationFrame(0.6, false) === 1 && P.animationFrame(1.1, false) === 0, "Idle-Animation mit 2 Frames/s");
+const walkFrames = frameMarkup("walk-frame", P.WALK_FRAME_COUNT);
+const idleFrames = frameMarkup("idle-frame", P.IDLE_FRAME_COUNT);
+ok(walkFrames.every(Boolean) && new Set(walkFrames).size === 12, "Alle zwoelf Gang-Frames sind vorhanden und unterschiedlich");
+ok(walkFrames.every(frame => (frame.match(/<polygon\b/g) || []).length >= 20), "Jeder Gang-Frame ist ein detailliertes Vollbild-Sprite");
+ok(idleFrames.every(Boolean) && svg.includes('id="idle-frame-7" class="idle-frame blink-frame"'), "Achter Idle-Frame enthaelt das Blinzel-Sprite");
+ok(P.animationFrame(0, true, Math.PI / 2) === 3 && P.animationFrame(0, true, Math.PI) === 6, "Gangphase waehlt abhaengig von der Strecke die Frames");
+ok(P.animationFrame(0, true, Math.PI * 2) === 0, "Vollstaendiger Gangzyklus schliesst nahtlos");
+ok(P.animationFrame(0.6, false) === 1 && P.animationFrame(1.1, false) === 2, "Idle-Animation mit 2 Frames/s");
 ok(P.spriteScale(500) === 0.75 && P.spriteScale(690) === 1, "Tiefenskalierung in diskreten Sprite-Stufen");
 
 console.log("\n== Hotspots ==");
@@ -51,9 +61,9 @@ for (const h of P.HOTSPOTS) {
   ok(svg.includes('id="hit-' + h.id + '"'), h.id + ": Klickflaeche in der SVG vorhanden");
   ok(svg.includes('id="glow-' + h.id + '"'), h.id + ": Hover-Glow in der SVG vorhanden");
 }
-for (const id of ["lucius", "l-legL", "l-kneeL", "l-legR", "l-kneeR", "l-armL", "l-armR", "l-body", "l-head"]) {
-  ok(svg.includes('id="' + id + '"'), "Figur: Element #" + id + " vorhanden");
-}
+ok(svg.includes('id="lucius"'), "Figur: Sprite-Container #lucius vorhanden");
+ok((svg.match(/class="walk-frame"/g) || []).length === 12, "Figur: zwoelf komplette Gang-Sprites in der SVG");
+ok((svg.match(/class="idle-frame(?: blink-frame)?"/g) || []).length === 8, "Figur: acht komplette Idle-Sprites in der SVG");
 
 console.log("\n== Wegfindung ==");
 function checkPath(label, from, to) {
@@ -85,6 +95,10 @@ const x0 = st.x;
 P.stepMove(st, 0.05);
 ok(st.x - x0 <= P.SPEED * 0.05 + 0.001, "Pro Frame hoechstens SPEED * dt");
 ok(st.phase > 0, "Laufphase schreitet voran (Bein-Animation)");
+let gait = { x: 0, y: 600, dir: 1, phase: 0, path: [{ x: P.STRIDE_LENGTH / 2, y: 600 }], moving: true };
+while (gait.path.length) P.stepMove(gait, 0.05);
+ok(Math.abs(gait.phase - Math.PI) < 0.001 && P.animationFrame(0, true, gait.phase) === 6,
+  "Halber Gangzyklus nach " + (P.STRIDE_LENGTH / 2) + " px: Frame und Zuruecklegung sind gekoppelt");
 st = { x: 200, y: 600, dir: 1, phase: 0, path: [{ x: 100, y: 600 }], moving: true };
 P.stepMove(st, 0.05);
 ok(st.dir === -1, "Richtung wechselt nach links");
@@ -135,10 +149,12 @@ const domSandbox = {
 vm.createContext(domSandbox);
 vm.runInContext(m[1], domSandbox);
 const domEl = id => domElements.get(id);
-ok(domEl("lucius").getAttribute("transform") === "translate(120 170) scale(1 1)", "Lucius startet auf dem Pixelraster");
+ok(domEl("lucius").getAttribute("transform") === "translate(240 340) scale(1 1)", "Lucius startet auf dem feinen Pixelraster");
+ok(domEl("idle-frame-0").getAttribute("visibility") === "visible" && domEl("walk-frame-0").getAttribute("visibility") === "hidden", "Initial ist genau ein Idle-Sprite sichtbar");
+pendingFrame(500);
+ok(domEl("idle-frame-1").getAttribute("visibility") === "visible" && domEl("idle-frame-0").getAttribute("visibility") === "hidden", "Idle-Atemzug schaltet zum naechsten Vollbild-Sprite");
 pendingFrame(3500);
-ok(domEl("l-eye-closed").getAttribute("visibility") === "visible" && domEl("l-eye-open").getAttribute("visibility") === "hidden", "Idle-Blinzeln schaltet zwischen diskreten Augen-Sprites");
-ok(domEl("l-body").getAttribute("transform") === "translate(0 -1)", "Idle-Atemzug nutzt die zweite Sprite-Phase");
+ok(domEl("idle-frame-7").getAttribute("visibility") === "visible" && domEl("idle-frame-1").getAttribute("visibility") === "hidden", "Blinzeln schaltet zum dafuer gezeichneten Idle-Frame");
 const hit = domEl("hit-impluvium");
 hit.listeners.mouseenter();
 ok(domEl("glow-impluvium").getAttribute("opacity") === "1" && domEl("status").textContent === "Impluvium", "Hover zeigt Pixelrahmen und lateinischen Namen");
@@ -146,10 +162,10 @@ hit.listeners.mouseleave();
 ok(domEl("glow-impluvium").getAttribute("opacity") === "0", "Hover-Rahmen wird wieder ausgeblendet");
 hit.listeners.click({ stopPropagation() {} });
 pendingFrame(4000);
-const firstLeg = domEl("l-legL").getAttribute("transform");
-pendingFrame(4125);
-const secondLeg = domEl("l-legL").getAttribute("transform");
-ok(firstLeg === "translate(-5 -14)" && secondLeg === "translate(-3 -14)", "Klick startet den Lauf und schaltet nach 125 ms die Sprite-Phase");
+ok(domEl("walk-frame-0").getAttribute("visibility") === "visible" && domEl("idle-frame-7").getAttribute("visibility") === "hidden", "Klick startet den Gang mit dem Kontakt-Sprite");
+pendingFrame(4050);
+pendingFrame(4100);
+ok(domEl("walk-frame-1").getAttribute("visibility") === "visible" && domEl("walk-frame-0").getAttribute("visibility") === "hidden", "Zurueckgelegte Strecke schaltet zum naechsten Gang-Sprite");
 ok(domEl("status").textContent === "Lucius ad impluvium ambulat…", "Klick meldet das Ziel auf Latein");
 
 console.log("\n" + passed + " geprueft, " + failed + " fehlgeschlagen");
