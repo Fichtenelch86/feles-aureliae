@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="la">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Villa Aurelia – Fabula Latina</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #2e2833;
+  color: #f4ecf4;
+  font-family: Georgia, 'Times New Roman', serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+button { font-family: inherit; cursor: pointer; }
+.overlay-page {
+  position: fixed; inset: 0; z-index: 40;
+  background: radial-gradient(ellipse at center, #3e3644 0%, #2e2833 75%);
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; padding: 24px;
+}
+.overlay-page.hidden, .hidden { display: none !important; }
+#title-screen { max-width: 680px; }
+#title-screen h1 {
+  font-size: 3.2em; letter-spacing: 0.18em; color: #d4a545;
+  text-shadow: 2px 2px 0 #4a3316;
+}
+#title-screen .subtitle { font-style: italic; color: #b8a284; margin: 10px 0 26px; font-size: 1.1em; }
+#title-screen .praefatio { color: #d8cbe0; line-height: 1.55; margin-bottom: 30px; font-size: 1.02em; }
+#title-screen .praefatio p { margin-bottom: 10px; }
+.big-btn {
+  background: #4a404e; color: #f4ecf4; border: 2px solid #d4a545;
+  font-size: 1.25em; letter-spacing: 0.12em; padding: 12px 34px; border-radius: 6px;
+  transition: background .15s, transform .15s;
+}
+.big-btn:hover { background: #5c505e; transform: translateY(-2px); }
+.note { margin-top: 22px; color: #9b8465; font-style: italic; font-size: .9em; }
+
+#game { position: relative; width: 1000px; max-width: 96vw; }
+#stage-wrap { position: relative; width: 100%; }
+#stage { width: 100%; display: block; border: 3px solid #9a88a0; border-radius: 6px; background: #1e1a22; cursor: crosshair; }
+
+#ui-top {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: #38303c; border: 2px solid #6e6070; border-top: none;
+  padding: 6px 12px; font-size: .95em;
+}
+#scene-name { color: #d4a545; letter-spacing: .1em; }
+#ui-top .tools { display: flex; gap: 8px; }
+.tool-btn {
+  background: #4a404e; border: 1.5px solid #8a7890; border-radius: 5px;
+  color: #f4ecf4; padding: 3px 10px; font-size: .82em; letter-spacing: .06em;
+  position: relative; transition: border-color .15s, background .15s;
+}
+.tool-btn:hover { border-color: #d4a545; background: #5c505e; }
+#negotia-badge {
+  position: absolute; top: -7px; right: -7px;
+  background: #d4a545; color: #2e2833; border-radius: 50%;
+  font-size: .72em; min-width: 17px; height: 17px; line-height: 17px; text-align: center;
+  font-weight: bold;
+}
+
+#narratio {
+  background: #241f28; border: 2px solid #6e6070; border-top: none;
+  padding: 8px 14px; min-height: 40px; font-size: .98em; color: #e8dcc8;
+  cursor: pointer; line-height: 1.4;
+}
+#narratio .qui { color: #d4a545; letter-spacing: .05em; }
+#narratio .more { color: #8a7a94; font-size: .8em; float: right; font-style: italic; }
+
+#bottom-bar {
+  display: flex; gap: 12px; align-items: stretch;
+  background: #38303c; border: 2px solid #6e6070; border-top: none;
+  padding: 8px 12px; min-height: 62px;
+}
+.bb-label { font-size: .68em; letter-spacing: .14em; color: #b8a8c4; margin-bottom: 4px; }
+#arca-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.arca-chip {
+  display: flex; align-items: center; gap: 6px;
+  background: #4a404e; border: 1.5px solid #8a7890; border-radius: 8px;
+  color: #f4ecf4; padding: 4px 10px 4px 6px; font-size: .9em;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.arca-chip:hover { border-color: #d4a545; transform: translateY(-2px); }
+.arca-chip.selected { border-color: #d4a545; background: #5c505e; box-shadow: 0 0 8px rgba(212,165,69,.45); }
+.arca-chip svg { width: 26px; height: 26px; }
+.arca-empty { color: #8a7a94; font-style: italic; font-size: .85em; padding: 6px 2px; }
+.arca-hint { color: #9b8465; font-size: .78em; font-style: italic; margin-left: auto; align-self: center; }
+
+#verb-menu {
+  position: absolute; z-index: 20; min-width: 168px;
+  background: #38303c; border: 2px solid #d4a545; border-radius: 8px;
+  padding: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.5);
+  animation: pop .13s ease-out;
+}
+@keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+#verb-menu .vm-title {
+  color: #d4a545; font-size: .82em; letter-spacing: .08em;
+  border-bottom: 1px solid #6e6070; padding-bottom: 5px; margin-bottom: 6px;
+}
+#verb-menu button {
+  display: block; width: 100%; text-align: left;
+  background: none; border: none; color: #f4ecf4;
+  padding: 5px 8px; font-size: .92em; border-radius: 4px; letter-spacing: .04em;
+}
+#verb-menu button:hover { background: #5c505e; color: #ffd98a; }
+#verb-menu .vm-cancel { color: #b8a8c4; font-size: .8em; font-style: italic; }
+
+#dialogue {
+  position: absolute; left: 3%; right: 3%; bottom: 4%; z-index: 25;
+  background: rgba(36,31,40,.96); border: 2px solid #d4a545; border-radius: 10px;
+  padding: 14px 18px; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.55);
+  animation: pop .15s ease-out;
+}
+#dialogue .d-qui { color: #d4a545; letter-spacing: .1em; font-size: .85em; margin-bottom: 6px; }
+#dialogue .d-text { font-size: 1.06em; line-height: 1.5; color: #f4ecf4; min-height: 46px; }
+#dialogue .d-more { color: #9b8465; font-style: italic; font-size: .8em; text-align: right; margin-top: 4px; }
+
+#negotia-panel {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 340px; max-width: 88%;
+  z-index: 30; background: rgba(46,40,51,.97); border-left: 2px solid #d4a545;
+  padding: 18px; overflow-y: auto; animation: slidein .18s ease-out;
+}
+@keyframes slidein { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+#negotia-panel h2 { color: #d4a545; letter-spacing: .14em; font-size: 1.2em; margin-bottom: 4px; }
+#negotia-panel .n-sub { color: #b8a284; font-style: italic; font-size: .85em; margin-bottom: 16px; }
+.negotium {
+  border: 1.5px solid #6e6070; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;
+  background: #38303c;
+}
+.negotium.perfectum { border-color: #6e9068; }
+.negotium h3 { font-size: .98em; color: #f4ecf4; margin-bottom: 5px; }
+.negotium.perfectum h3 { color: #a8d0a0; }
+.negotium p { font-size: .86em; color: #d8cbe0; line-height: 1.45; }
+.negotium .status { font-size: .72em; letter-spacing: .12em; margin-top: 7px; color: #d4a545; }
+.negotium.perfectum .status { color: #8fc98f; }
+#negotia-close { margin-top: 6px; }
+.n-empty { color: #8a7a94; font-style: italic; }
+
+#finis-screen h1 { font-size: 2.6em; letter-spacing: .16em; color: #d4a545; text-shadow: 2px 2px 0 #4a3316; margin-bottom: 18px; }
+#finis-screen .f-text { max-width: 560px; line-height: 1.6; color: #e8dcc8; margin: 0 auto 28px; }
+#finis-screen .f-btns { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<div id="title-screen" class="overlay-page">
+  <div>
+    <h1>VILLA AVRELIA</h1>
+    <div class="subtitle">Fabula Latina – ludus quem digitis agis</div>
+    <div class="praefatio">
+      <p>Anno LIX ante Christum natum. Caesar cum legionibus in Gallia bellum gerit.</p>
+      <p>Prope Romam villa Aurelia stat. Ibi Lucius, adulescens Romanus, cum familia sua vivit.
+      Pater autem abest: cum Caesare in castris Gallicis est.</p>
+      <p>Hodie nuntius e castris ad portam villae advenit…</p>
+    </div>
+    <button id="incipe" class="big-btn">INCIPE</button>
+    <div class="note">Omnia verba Latina sunt. Mus et digiti soli instruments sunt.</div>
+  </div>
+</div>
+
+<div id="finis-screen" class="overlay-page hidden">
+  <div>
+    <h1>FABVLA PERFECTA EST</h1>
+    <div class="f-text">
+      <p>Omnia negotia confecisti. Tabellae patris lectae sunt, et nuntius in castra rediit.</p>
+      <p>Mox pater e Gallia domum redibit — et villa parata erit!</p>
+    </div>
+    <div class="f-btns">
+      <button id="perge" class="big-btn">PERGE EXPLORARE</button>
+      <button id="iterum" class="big-btn">ITERVM INCIPE</button>
+    </div>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <div id="stage-wrap">
+    <canvas id="stage" width="960" height="540"></canvas>
+    <div id="verb-menu" class="hidden"></div>
+    <div id="dialogue" class="hidden">
+      <div class="d-qui"></div>
+      <div class="d-text"></div>
+      <div class="d-more">preme ut pergas ▸</div>
+    </div>
+    <div id="negotia-panel" class="hidden">
+      <h2>NEGOTIA</h2>
+      <div class="n-sub">Liber rerum gerendarum</div>
+      <div id="negotia-list"></div>
+      <button id="negotia-close" class="tool-btn">CLAVDE</button>
+    </div>
+  </div>
+  <div id="ui-top">
+    <span id="scene-name"></span>
+    <span class="tools">
+      <button id="negotia-btn" class="tool-btn">NEGOTIA<span id="negotia-badge" class="hidden"></span></button>
+      <button id="sonus-btn" class="tool-btn">SONVS: ADEST</button>
+      <button id="renova-btn" class="tool-btn">RENOVA</button>
+    </span>
+  </div>
+  <div id="narratio"><span class="n-text">In villa Aurelia es. Premendo in scena Lucium ducis.</span></div>
+  <div id="bottom-bar">
+    <div class="bb-section">
+      <div class="bb-label">ARCA</div>
+      <div id="arca-chips"></div>
+    </div>
+    <div class="arca-hint">Rem in arca selige, deinde rem in scena preme.</div>
+  </div>
+</div>
+
+<script id="villa-data">
+"use strict";
+
+const ITEMS = {
+  lignum: { la: "Lignum", icon: '<svg viewBox="0 0 26 26"><path d="M4 21 L21 5 M11 14 L9 7 M16 10 L22 13" stroke="#8a5a2b" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' },
+  panis: { la: "Panis", icon: '<svg viewBox="0 0 26 26"><ellipse cx="13" cy="14" rx="10" ry="7" fill="#d9a45b" stroke="#8a5a2b" stroke-width="1.5"/><path d="M8 11 l2 5 M13 10 l2 5 M18 11 l2 5" stroke="#8a5a2b" stroke-width="1.5" fill="none"/></svg>' },
+  piscis: { la: "Piscis", icon: '<svg viewBox="0 0 26 26"><path d="M3 13 Q9 5 17 13 Q9 21 3 13 Z" fill="#7fa8c9" stroke="#3e5f7a" stroke-width="1.5"/><path d="M17 13 L24 8 L24 18 Z" fill="#7fa8c9" stroke="#3e5f7a" stroke-width="1.5"/><circle cx="7" cy="12" r="1.2" fill="#22303c"/></svg>' },
+  clavis: { la: "Clavis", icon: '<svg viewBox="0 0 26 26"><circle cx="7" cy="7" r="4" fill="none" stroke="#d4a545" stroke-width="2.5"/><path d="M10 10 L22 22 M18 18 L22 14 M14 14 L18 10" stroke="#d4a545" stroke-width="2.5" fill="none"/></svg>' },
+  anulus: { la: "Anulus", icon: '<svg viewBox="0 0 26 26"><circle cx="13" cy="16" r="7" fill="none" stroke="#d4a545" stroke-width="3"/><rect x="10" y="3" width="6" height="6" rx="1" fill="#b03a3a" stroke="#7a2525" stroke-width="1"/></svg>' },
+  tabellae: { la: "Tabellae", icon: '<svg viewBox="0 0 26 26"><rect x="4" y="4" width="18" height="18" rx="2" fill="#8a5a2b" stroke="#5e3c1e" stroke-width="1.5"/><rect x="7" y="7" width="12" height="12" fill="#e8d8b0"/><path d="M9 11 h8 M9 14 h8 M9 17 h5" stroke="#8a7a54" stroke-width="1"/></svg>' }
+};
+
+const NEGOTIA = [
+  { id: "ignis", titulus: "Ignis in culina", desc: "Coqua focum accendere vult. Lignum aridum in horto sub oliva quaere et in culina adhibe." },
+  { id: "nuntius", titulus: "Cibus nuntio", desc: "Nuntius e Gallia ad viam fame conficitur. Panem ei porrice, ut tabellae patris accipias." },
+  { id: "clavis", titulus: "Clavis perdita", desc: "Armarium in tablino clausa est et clavis deest. Feles lucida amant; piscis eam pellice possit." },
+  { id: "sigillum", titulus: "Sigillum epistulae", desc: "Tabellae patris sigillo signatae sunt. Anulus patris, in armario tablini servatus, sigillum solvere potest." }
+];
+
+const G = {
+  scene: "atrium",
+  player: { x: 480, y: 480, tx: null, ty: null, dir: 1, moving: false, phase: 0 },
+  inventory: [],
+  selected: null,
+  flags: {},
+  negotia: {},
+  soundOn: true,
+  has(i) { return this.inventory.includes(i); },
+  add(i) { if (!this.has(i)) this.inventory.push(i); },
+  remove(i) {
+    const k = this.inventory.indexOf(i);
+    if (k >= 0) this.inventory.splice(k, 1);
+    if (this.selected === i) this.selected = null;
+  },
+  flag(f) { return !!this.flags[f]; },
+  setFlag(f) { this.flags[f] = true; }
+};
+
+function resetState() {
+  G.scene = "atrium";
+  G.player = { x: 480, y: 480, tx: null, ty: null, dir: 1, moving: false, phase: 0 };
+  G.inventory = [];
+  G.selected = null;
+  G.flags = {};
+  G.negotia = {};
+}
+
+function agere(api, spot, verb, item) {
+  const fn = spot.verbs && spot.verbs[verb];
+  if (!fn) { api.say("Hoc fieri non potest."); return; }
+  if ((verb === "utere" || verb === "da") && !item && fn.length >= 2) {
+    api.say("Primum rem in arca selige, deinde verbum preme.");
+    return;
+  }
+  fn(api, item || null);
+}
+
+function conferre(api, a, b) {
+  if (a === b) return;
+  const c = COMBINES.find(c => (c.a === a && c.b === b) || (c.a === b && c.b === a));
+  if (c) c.act(api);
+  else api.say("Haec duo non coniunguntur.");
+}
+
+function intro(api) {
+  api.dialog([
+    ["FABVLA", "Anno LIX ante Christum natum Caesar cum legionibus in Gallia bellum gerit."],
+    ["FABVLA", "Prope Romam villa Aurelia stat. Ibi Lucius adulescens vivit; pater eius cum Caesare in castris abest."],
+    ["FABVLA", "Hodie nuntius e castris ad portam villae advenit. Vilicus Lucium statim ad se vocat."]
+  ], () => {
+    api.activare("ignis");
+    api.activare("nuntius");
+    api.dialog([
+      ["VILICVS", "Luci, bone puer! Nuntius e Gallia ad viam adest, fame confectus."],
+      ["VILICVS", "Coqua in culina cibum parare vult, sed focus exstinctus est. Lignum sub oliva in horto quaere."],
+      ["VILICVS", "Si nuntio panem dederis, tabellae patris tuae erunt. Celer esto!"]
+    ]);
+  });
+}
+
+function aperiArmarium(api, item) {
+  if (G.flag("armarium_apertum")) { api.say("Armarium iam patet."); return; }
+  if (item === "clavis") {
+    G.setFlag("armarium_apertum");
+    api.sonus("collect");
+    api.dialog([
+      ["LVCIVS", "Clavis in serram intrat. Armarium patet!"],
+      ["FABVLA", "Intus inter chartas anulus patris lucet."]
+    ]);
+    return;
+  }
+  api.activare("clavis");
+  if (G.has("clavis")) api.say("Armarium clausa est. Clavem in arca selige et cum armario adhibe.");
+  else api.say("Armarium clausa est. Clavis deest. Feles lucida amant — forsan clavem rapuit.");
+}
+
+const COMBINES = [
+  { a: "anulus", b: "tabellae", act(api) {
+    if (G.flag("sigillum_solutum")) { api.say("Sigillum iam solutum est."); return; }
+    G.setFlag("sigillum_solutum");
+    api.sonus("success");
+    api.dialog([
+      ["LVCIVS", "Anulum in ceram premo. Sigillum patris solvitur!"],
+      ["TABELLAE", "Lucio filio salutem."],
+      ["TABELLAE", "Caesar in Gallia magnas victorias reportat; Galli pacem petunt."],
+      ["TABELLAE", "Ego mox domum redeo. Omnia in villa parate!"],
+      ["TABELLAE", "Cum anulo meo prudenter utere. — Pater tuus."]
+    ], () => { api.perficere("sigillum"); api.finis(); });
+  } }
+];
+
+const SCENES = {};
+
+SCENES.atrium = {
+  name: "ATRIVM",
+  walkArea: [70, 415, 890, 505],
+  spots(G) {
+    return [
+      { id: "fresco", name: "Pictura muralis", rect: [110, 110, 190, 130], walk: [220, 465],
+        verbs: { specta(api) { api.say("In pariete pictura belli Gallici: milites Romani Galli vincunt. Etiam in villa bella geruntur!"); } } },
+      { id: "impluvium", name: "Impluvium", rect: [350, 410, 260, 56], walk: [340, 485],
+        verbs: {
+          specta(api) { api.say("In impluvio aqua pluvialis colligitur. Caelum per compluvium patet."); },
+          utere(api) { api.say("Manus in aqua frigida lavas. Guttae e compluvio cadunt."); }
+        } },
+      { id: "lararium", name: "Lararium", rect: [735, 235, 120, 165], walk: [790, 475],
+        verbs: {
+          specta(api) { api.say("Lararium, ubi Lares familiares coluntur."); },
+          utere(api) {
+            api.dialog([
+              ["LVCIVS", "Lares familiares, villam meam servate!"],
+              ["FABVLA", "Parva libatio fit. Flamma larum laeta saltare videtur."]
+            ]);
+          }
+        } },
+      { id: "vilicus", name: "Vilicus", rect: [585, 350, 95, 115], walk: [555, 480],
+        verbs: {
+          specta(api) { api.say("Vilicus villae, vir severus sed iustus, te spectat."); },
+          loquere(api) {
+            if (G.flag("sigillum_solutum")) api.dialog([
+              ["VILICVS", "Omnia parata sunt, Luci! Pater e Gallia domum redibit."],
+              ["VILICVS", "Villa tua nunc vera villa est. Gaudium tibi!"]
+            ]);
+            else if (G.flag("nuntius_panis")) api.dialog([
+              ["VILICVS", "Tabellas patris accepisti? Sigillum solum anulo patrio solvitur."],
+              ["VILICVS", "Anulus in armario tablini est, sed clavis deest."],
+              ["VILICVS", "Feles lucida amant. Forsan clavem rapuit et sub statua in horto abscondit."]
+            ], () => api.activare("clavis"));
+            else if (G.flag("ignis_accensus")) api.dialog([
+              ["VILICVS", "Coqua ignem habet, gratias tibi."],
+              ["VILICVS", "Sed nuntius adhuc famem patitur. Panem ei ad viam porta!"]
+            ]);
+            else api.dialog([
+              ["VILICVS", "Lignum sub oliva in horto quaere et focum in culina accende."],
+              ["VILICVS", "Deinde panem nuntio ad viam porta. Celer esto!"]
+            ]);
+          },
+          da(api, item) { api.say("Vilicus: 'Hoc mihi serve, puer; opus mihi non est.'"); }
+        } }
+    ];
+  },
+  exits: [
+    { id: "ad_culinam", name: "In culinam", rect: [28, 180, 104, 220], walk: [115, 465], to: "culina", spawn: [830, 475], dir: "left" },
+    { id: "ad_tablinum", name: "In tablinum", rect: [428, 170, 104, 230], walk: [480, 425], to: "tablinum", spawn: [150, 475], dir: "top" },
+    { id: "ad_hortum", name: "In hortum", rect: [838, 180, 94, 220], walk: [855, 465], to: "hortus", spawn: [115, 480], dir: "right" },
+    { id: "ad_viam", name: "Ad viam", rect: [425, 498, 110, 38], walk: [480, 492], to: "via", spawn: [480, 445], dir: "bottom" }
+  ],
+  draw(ctx, t) {
+    R(ctx, 0, 0, 960, 400, "#7a3b2e");
+    R(ctx, 0, 356, 960, 44, "#2e2226");
+    R(ctx, 0, 400, 960, 140, "#d9c9a3");
+    for (let x = 0; x <= 960; x += 60) lineC(ctx, x, 400, x, 540, "#b8a67e", 1);
+    for (let y = 400; y <= 540; y += 35) lineC(ctx, 0, y, 960, y, "#b8a67e", 1);
+    R(ctx, 0, 400, 960, 8, "#8a7a54");
+    poly(ctx, [[430, 0], [530, 0], [610, 438], [350, 438]], "rgba(255,244,214," + (0.07 + 0.03 * Math.sin(t * 0.7)).toFixed(3) + ")");
+    frescoPanel(ctx, 110, 110, 190, 130, t);
+    frescoPanel(ctx, 560, 110, 140, 130, t);
+    door(ctx, 28, 180, 104, 220);
+    door(ctx, 428, 170, 104, 230);
+    R(ctx, 838, 180, 94, 220, "#3e2a22");
+    R(ctx, 848, 190, 74, 210, "#4e7a4e");
+    ell(ctx, 885, 260, 30, 60, "#5e8a4e");
+    R(ctx, 425, 498, 110, 38, "#241f28");
+    ell(ctx, 480, 438, 140, 36, "#b8a67e", "#8a7a54");
+    ell(ctx, 480, 438, 122, 28, "#5f8fa8");
+    waterShine(ctx, 480, 438, 110, t);
+    R(ctx, 745, 360, 100, 40, "#c9b18a", "#8a7a54");
+    R(ctx, 755, 270, 14, 90, "#e8dcc8", "#b8a67e");
+    R(ctx, 821, 270, 14, 90, "#e8dcc8", "#b8a67e");
+    poly(ctx, [[743, 270], [857, 270], [800, 230]], "#e8dcc8", "#b8a67e");
+    flame(ctx, 800, 356, 0.5, t);
+    homo(ctx, 632, 462, 1, { tunica: "#6e5a7a", pallium: "#4a3e54", capillus: "#c9c9c9", barba: true, stoop: true }, t);
+  }
+};
+
+SCENES.culina = {
+  name: "CVLINA",
+  walkArea: [70, 430, 890, 510],
+  spots(G) {
+    return [
+      { id: "amphorae", name: "Amphorae", rect: [590, 180, 240, 90], walk: [700, 450],
+        verbs: { specta(api) { api.say("Amphorae vinum et oleum continent. Onus villae."); } } },
+      { id: "focus", name: "Focus", rect: [190, 300, 180, 140], walk: [300, 485],
+        verbs: {
+          specta(api) {
+            api.say(G.flag("ignis_accensus")
+              ? "Focus ardens calorem et odorem panis diffundit."
+              : "Focus exstinctus est. Sine ligno ignis accendi non potest.");
+          },
+          utere(api, item) {
+            if (item === "lignum" && !G.flag("ignis_accensus")) {
+              api.take("lignum");
+              G.setFlag("ignis_accensus");
+              api.sonus("fire");
+              api.perficere("ignis");
+              api.dialog([
+                ["LVCIVS", "Lignum in focum pono. Flammae surgunt!"],
+                ["FABVLA", "Ignis ardet. Coqua laeta esse videtur."]
+              ]);
+            } else if (item === "lignum") api.say("Ignis iam ardet.");
+            else api.say("Hoc focum accendere non iuvat. Lignum aridum quaere.");
+          }
+        } },
+      { id: "mensa", name: "Mensa", rect: [600, 360, 180, 90], walk: [660, 485],
+        verbs: { specta(api) { api.say("In mensa olera et herbae apparent. Coqua cibum parat."); } } },
+      { id: "coqua", name: "Coqua", rect: [715, 365, 105, 125], walk: [675, 490],
+        verbs: {
+          specta(api) { api.say("Coqua villae, femina severa, culinam regit."); },
+          loquere(api) {
+            if (!G.flag("ignis_accensus")) api.dialog([
+              ["COQVA", "Focus exstinctus est, fili! Sine igne neque panem neque piscem coquere possum."],
+              ["COQVA", "Lignum aridum sub oliva in horto iacet. Celeriter curre!"]
+            ]);
+            else if (!G.flag("coqua_dona")) {
+              G.setFlag("coqua_dona");
+              api.give("panis");
+              api.give("piscis");
+              api.dialog([
+                ["COQVA", "Bene factum, Luci! Ignis ardet."],
+                ["COQVA", "Ecce panis nuntio et piscis feli villae. Accipe et celeriter agite!"]
+              ]);
+            }
+            else if (!G.flag("nuntius_panis")) api.dialog([
+              ["COQVA", "Nuntius ad viam adhuc exspectat. Panem ei porta!"]
+            ]);
+            else api.dialog([
+              ["COQVA", "Feles piscis gavisa est? Nunc dormit. Nuntius quoque satis habet. Bene!"]
+            ]);
+          },
+          da(api, item) { api.say("Coqua: 'Hoc mihi ipsi serve, puer!'"); }
+        } }
+    ];
+  },
+  exits: [
+    { id: "in_atrium", name: "In atrium", rect: [840, 180, 90, 240], walk: [855, 475], to: "atrium", spawn: [140, 470], dir: "right" }
+  ],
+  draw(ctx, t) {
+    R(ctx, 0, 0, 960, 420, "#c9b18a");
+    R(ctx, 0, 0, 960, 26, "#8a7a54");
+    ell(ctx, 120, 90, 60, 22, "#b8a67e");
+    ell(ctx, 850, 70, 70, 20, "#b8a67e");
+    R(ctx, 0, 420, 960, 120, "#8a7a6a");
+    for (let x = 0; x <= 960; x += 80) lineC(ctx, x, 420, x, 540, "#6e6070", 1);
+    for (let y = 420; y <= 540; y += 40) lineC(ctx, 0, y, 960, y, "#6e6070", 1);
+    R(ctx, 590, 250, 240, 12, "#8a5a2b", "#5e3c1e");
+    amphora(ctx, 635, 250, 1); amphora(ctx, 705, 250, 0.9); amphora(ctx, 775, 250, 1.05);
+    R(ctx, 200, 380, 160, 50, "#6e6070", "#4a404e");
+    R(ctx, 215, 300, 130, 80, "#7a6a7a", "#4a404e");
+    R(ctx, 235, 320, 90, 60, "#2e2226");
+    lineC(ctx, 240, 300, 280, 352, "#4a404e", 4);
+    lineC(ctx, 340, 300, 300, 352, "#4a404e", 4);
+    ell(ctx, 280, 356, 26, 14, "#3e3644", "#241f28");
+    if (G.flag("ignis_accensus")) {
+      flame(ctx, 280, 384, 1.2, t);
+      smoke(ctx, 280, 300, t);
+    } else {
+      ell(ctx, 280, 382, 30, 8, "#4a404e");
+      lineC(ctx, 262, 378, 296, 386, "#5e3c1e", 5);
+      lineC(ctx, 264, 386, 298, 376, "#5e3c1e", 5);
+    }
+    R(ctx, 600, 380, 180, 18, "#8a5a2b", "#5e3c1e");
+    R(ctx, 612, 398, 12, 60, "#5e3c1e");
+    R(ctx, 756, 398, 12, 60, "#5e3c1e");
+    ell(ctx, 640, 374, 20, 8, "#5e8a4e");
+    ell(ctx, 690, 372, 24, 9, "#7aa05e");
+    ell(ctx, 740, 375, 16, 7, "#c9703a");
+    door(ctx, 840, 180, 90, 240);
+    homo(ctx, 768, 488, 1, { tunica: "#a8563e", pallium: "#e8dcc8", capillus: "#4a2e1e", femina: true }, t);
+  }
+};
+
+SCENES.hortus = {
+  name: "HORTVS",
+  walkArea: [70, 405, 890, 515],
+  spots(G) {
+    const s = [
+      { id: "oliva", name: "Oliva", rect: [105, 215, 140, 245], walk: [225, 485],
+        verbs: { specta(api) {
+          api.say(G.flag("lignum_sumptum")
+            ? "Oliva antiqua, quae multos annos villae umbram dat."
+            : "Oliva antiqua. Sub radice lignum aridum iacet.");
+        } } },
+      { id: "puteus", name: "Puteus", rect: [425, 295, 120, 125], walk: [485, 475],
+        verbs: {
+          specta(api) { api.say("Puteus profundus. Echo putei verba tua reddit."); },
+          utere(api) { api.say("Saxum in puteum iactas. Longum silentium… deinde: 'plop'!"); }
+        } },
+      { id: "signum", name: "Statua Minervae", rect: [695, 255, 140, 155], walk: [675, 475],
+        verbs: { specta(api) { api.say("Statua Minervae, deae sapientiae. Feles sub ea sedem amat."); } } },
+      { id: "gallinae", name: "Gallinae", rect: [385, 455, 200, 65], walk: [480, 508],
+        verbs: {
+          specta(api) { api.say("Gallinae grana in terra quaeritant et Lucium suspecte spectant."); },
+          utere(api) { api.say("Gallinae terridae dispersiunt! Ex culina coqua clamat: 'Quid agis, Luci?!'"); }
+        } },
+      { id: "feles", name: "Feles", rect: [730, 355, 75, 55], walk: [700, 485],
+        verbs: {
+          specta(api) {
+            api.say(G.flag("feles_piscis")
+              ? "Feles pleno ventre in statua dormit. Cauda lente movetur."
+              : "Feles villae in statua sedet. Sub pede aliquid lucet.");
+          },
+          loquere(api) {
+            if (!G.flag("feles_piscis")) api.dialog([
+              ["FELES", "Miau!"],
+              ["LVCIVS", "Quid vis, feles? Clavem armarii quaeris?"],
+              ["FELES", "Miau, miau! (Cauda clavem sub statua esse significat.)"]
+            ]);
+            else api.dialog([["FELES", "Miau. (Pleno ventre dormitur.)"]]);
+          },
+          da(api, item) {
+            if (item === "piscis" && !G.flag("feles_piscis")) {
+              api.take("piscis");
+              G.setFlag("feles_piscis");
+              api.give("clavis");
+              api.perficere("clavis");
+              api.sonus("meow");
+              api.dialog([
+                ["FELES", "Miau!!!"],
+                ["FABVLA", "Feles piscem avide devorat et clavem sub statua tibi reliquit."]
+              ]);
+            } else if (item === "piscis") api.say("Feles iam plena est et dormit.");
+            else api.say("Feles rem despicit. Piscis eam delectat.");
+          }
+        } }
+    ];
+    if (!G.flag("lignum_sumptum")) s.push(
+      { id: "lignum", name: "Lignum aridum", rect: [115, 476, 95, 28], walk: [185, 500],
+        verbs: {
+          specta(api) { api.say("Lignum aridum, idoneum ad ignem faciendum."); },
+          sume(api) {
+            G.setFlag("lignum_sumptum");
+            api.give("lignum");
+            api.say("Lignum aridum cepisti. Coqua eo focum accendere poterit.");
+          }
+        } });
+    return s;
+  },
+  exits: [
+    { id: "in_atrium", name: "In atrium", rect: [0, 300, 56, 200], walk: [95, 475], to: "atrium", spawn: [840, 470], dir: "left" }
+  ],
+  draw(ctx, t) {
+    skyGradient(ctx, "#7fb2d9", "#a8cbe0", "#e8dcc8");
+    cloud(ctx, (120 + t * 9) % 1100 - 70, 70, 1.1);
+    cloud(ctx, (560 + t * 6) % 1100 - 70, 110, 0.8);
+    poly(ctx, [[0, 260], [220, 180], [430, 260]], "#8aa87a");
+    poly(ctx, [[380, 260], [640, 165], [900, 260]], "#7a9a6a");
+    R(ctx, 0, 260, 960, 280, "#5e8a4e");
+    R(ctx, 0, 260, 960, 14, "#4e7a3e");
+    ell(ctx, 480, 520, 420, 60, "#6e9a5e");
+    cypress(ctx, 330, 262, 1); cypress(ctx, 600, 262, 0.85); cypress(ctx, 880, 262, 1.1);
+    R(ctx, 0, 300, 56, 200, "#b8a67e");
+    R(ctx, 8, 312, 40, 188, "#3e2a22");
+    R(ctx, 162, 330, 22, 150, "#5e3c1e", "#3e2a1e");
+    lineC(ctx, 168, 360, 130, 300, "#5e3c1e", 10);
+    lineC(ctx, 178, 360, 220, 305, "#5e3c1e", 10);
+    const sway = Math.sin(t * 0.9) * 6;
+    ell(ctx, 170 + sway, 262, 95, 55, "#4e7a3e", "#3e5e2e");
+    ell(ctx, 120 + sway, 290, 55, 35, "#5e8a4e");
+    ell(ctx, 225 + sway, 285, 60, 38, "#5e8a4e");
+    ell(ctx, 175 + sway, 225, 60, 34, "#6e9a5e");
+    if (!G.flag("lignum_sumptum")) {
+      lineC(ctx, 130, 496, 185, 486, "#8a5a2b", 7);
+      lineC(ctx, 140, 486, 190, 498, "#6e4420", 6);
+    }
+    ell(ctx, 485, 402, 58, 22, "#8a8a8a", "#5e5e5e");
+    ell(ctx, 485, 398, 44, 15, "#3e5f7a");
+    waterShine(ctx, 485, 398, 36, t);
+    R(ctx, 437, 312, 10, 88, "#8a5a2b");
+    R(ctx, 523, 312, 10, 88, "#8a5a2b");
+    poly(ctx, [[425, 312], [545, 312], [485, 278]], "#a8563e", "#7a3b2e");
+    R(ctx, 720, 400, 90, 62, "#c9b18a", "#8a7a54");
+    R(ctx, 732, 408, 66, 10, "#b8a67e");
+    homo(ctx, 765, 398, 0.62, { tunica: "#e8dcc8", pallium: "#c9b18a", capillus: "#8a7a54", statua: true }, t);
+    lineC(ctx, 792, 316, 792, 396, "#8a7a54", 4);
+    felesFig(ctx, 762, 400, 0.9, t, G.flag("feles_piscis"));
+    gallinaFig(ctx, 420, 492, 1, t, 0);
+    gallinaFig(ctx, 485, 502, 0.9, t, 2);
+    gallinaFig(ctx, 545, 488, 1.05, t, 4);
+    for (let i = 0; i < 8; i++) {
+      const fx = 260 + i * 85, fy = 470 + (i % 3) * 18;
+      ell(ctx, fx, fy, 5, 5, i % 2 ? "#d9a45b" : "#c97a8a");
+      lineC(ctx, fx, fy + 5, fx, fy + 14, "#3e5e2e", 2);
+    }
+  }
+};
+
+SCENES.tablinum = {
+  name: "TABLINVM",
+  walkArea: [70, 425, 890, 505],
+  spots(G) {
+    const s = [
+      { id: "pictura", name: "Pictura patris", rect: [140, 140, 150, 120], walk: [225, 475],
+        verbs: { specta(api) { api.say("Pictura patris. Severus videri vult, sed certe de Gallia somniat."); } } },
+      { id: "mensa", name: "Mensa patris", rect: [390, 340, 220, 110], walk: [480, 485],
+        verbs: { specta(api) { api.say("Mensa patris. Volumen apertum et calami iacent."); } } },
+      { id: "volumen", name: "Volumen", rect: [468, 350, 76, 28], walk: [480, 470],
+        verbs: { specta(api) {
+          api.dialog([
+            ["VOLUMEN", "…Gallia est omnis divisa in partes tres…"],
+            ["LVCIVS", "Liber de bello Gallico! Haec verba in omni villa leguntur."]
+          ]);
+        } } },
+      { id: "armarium", name: "Armarium", rect: [735, 225, 150, 190], walk: [700, 485],
+        verbs: {
+          specta(api) {
+            if (!G.flag("armarium_apertum")) api.say("Armarium patris. Clausa est; clavis deest.");
+            else if (!G.flag("anulus_sumptus")) api.say("Armarium patet. Intus anulus patris lucet.");
+            else api.say("Armarium vacuum est; chartae tantum supersunt.");
+          },
+          aperi: aperiArmarium,
+          utere: aperiArmarium
+        } }
+    ];
+    if (G.flag("armarium_apertum") && !G.flag("anulus_sumptus")) s.push(
+      { id: "anulus", name: "Anulus patris", rect: [788, 330, 46, 32], walk: [700, 480],
+        verbs: {
+          specta(api) { api.say("Anulus patris cum sigillo. In cera tabellarum eum agnoscere possis."); },
+          sume(api) {
+            G.setFlag("anulus_sumptus");
+            api.give("anulus");
+            api.say("Anulum patrium cepisti. Sigillum eius in cera tabellarum agnoscitur.");
+          }
+        } });
+    return s;
+  },
+  exits: [
+    { id: "in_atrium", name: "In atrium", rect: [30, 180, 100, 230], walk: [115, 475], to: "atrium", spawn: [480, 440], dir: "left" }
+  ],
+  draw(ctx, t) {
+    R(ctx, 0, 0, 960, 410, "#6e352c");
+    R(ctx, 0, 366, 960, 44, "#2e2226");
+    R(ctx, 0, 410, 960, 130, "#d9c9a3");
+    for (let x = 0; x <= 960; x += 60) lineC(ctx, x, 410, x, 540, "#b8a67e", 1);
+    for (let y = 410; y <= 540; y += 32) lineC(ctx, 0, y, 960, y, "#b8a67e", 1);
+    R(ctx, 132, 132, 166, 136, "#d4a545", "#8a6a2e");
+    R(ctx, 140, 140, 150, 120, "#3e4a5e");
+    ell(ctx, 215, 182, 26, 26, "#d9b48a");
+    poly(ctx, [[185, 260], [245, 260], [232, 206], [198, 206]], "#e8dcc8");
+    poly(ctx, [[196, 164], [234, 164], [228, 150], [202, 150]], "#4a2e1e");
+    door(ctx, 30, 180, 100, 230);
+    R(ctx, 400, 380, 200, 16, "#8a5a2b", "#5e3c1e");
+    R(ctx, 412, 396, 12, 64, "#5e3c1e");
+    R(ctx, 576, 396, 12, 64, "#5e3c1e");
+    R(ctx, 472, 356, 68, 22, "#e8d8b0", "#b8a67e");
+    ell(ctx, 472, 367, 7, 11, "#d8c49a", "#b8a67e");
+    ell(ctx, 540, 367, 7, 11, "#d8c49a", "#b8a67e");
+    lineC(ctx, 556, 352, 580, 340, "#e8dcc8", 3);
+    R(ctx, 740, 230, 140, 180, "#5e3c1e", "#3e2a1e");
+    if (G.flag("armarium_apertum")) {
+      R(ctx, 750, 240, 120, 160, "#241f28");
+      R(ctx, 740, 230, 22, 180, "#7a4e2e", "#3e2a1e");
+      poly(ctx, [[862, 230], [900, 246], [900, 394], [862, 410]], "#7a4e2e", "#3e2a1e");
+      for (let i = 0; i < 3; i++) R(ctx, 762, 260 + i * 42, 96, 8, "#8a5a2b");
+      if (!G.flag("anulus_sumptus")) {
+        ell(ctx, 810, 346, 10, 10, "none", "#d4a545");
+        ell(ctx, 810, 346, 7, 7, "rgba(212,165,69," + (0.25 + 0.2 * Math.sin(t * 3)).toFixed(3) + ")");
+        R(ctx, 806, 334, 8, 6, "#b03a3a");
+      }
+    } else {
+      R(ctx, 750, 240, 58, 160, "#7a4e2e", "#3e2a1e");
+      R(ctx, 812, 240, 58, 160, "#7a4e2e", "#3e2a1e");
+      ell(ctx, 800, 320, 4, 4, "#d4a545");
+      ell(ctx, 820, 320, 4, 4, "#d4a545");
+    }
+  }
+};
+
+SCENES.via = {
+  name: "VIA",
+  walkArea: [80, 430, 880, 515],
+  spots(G) {
+    return [
+      { id: "agri", name: "Agri", rect: [600, 315, 190, 85], walk: [660, 455],
+        verbs: { specta(api) { api.say("In agris servi frumentum metunt. Villa multos homines alit."); } } },
+      { id: "miliarium", name: "Miliarium", rect: [785, 325, 75, 115], walk: [800, 485],
+        verbs: { specta(api) { api.say("Miliarium viarium: 'ROMAE VI MILIA PASSVVM'. Roma prope est; Gallia procul."); } } },
+      { id: "equus", name: "Equus", rect: [85, 355, 150, 115], walk: [205, 495],
+        verbs: {
+          specta(api) { api.say("Equus nuntii fessus est sed fortis. E Gallia longissimo itinere venit."); },
+          utere(api) { api.say("Equus te odoratur et amice mugit."); }
+        } },
+      { id: "nuntius", name: "Nuntius", rect: [255, 365, 95, 115], walk: [345, 495],
+        verbs: {
+          specta(api) { api.say("Nuntius e castris Caesaris, pulvere Gallico opertus."); },
+          loquere(api) {
+            if (!G.flag("nuntius_panis")) api.dialog([
+              ["NVTNIVS", "Panem… aquam… Longum iter e Gallia feci."],
+              ["NVTNIVS", "Mihi panem da, et tabellae patris tui tuae erunt."]
+            ]);
+            else api.dialog([
+              ["NVTNIVS", "Caesar magnas victorias refert! Galli pacem petunt."],
+              ["NVTNIVS", "Ego in castra redeo. Patrem tuum mox domi videbis. Vale!"]
+            ]);
+          },
+          da(api, item) {
+            if (item === "panis" && !G.flag("nuntius_panis")) {
+              api.take("panis");
+              G.setFlag("nuntius_panis");
+              api.give("tabellae");
+              api.perficere("nuntius");
+              api.activare("sigillum");
+              api.dialog([
+                ["NVTNIVS", "Gratias tibi! Ecce tabellae patris tui."],
+                ["NVTNIVS", "Sigillo patrio signatae sunt. Solum anulus patrius sigillum solvere potest."],
+                ["NVTNIVS", "Anulum in armario tablini relictum esse audio. Sed clavis armarii deest…"]
+              ]);
+            } else if (item === "panis") api.say("Nuntius: 'Iam satis habeo, gratias!'");
+            else api.say("Nuntius: 'Hoc panis non est. Famem non tollit!'");
+          }
+        } }
+    ];
+  },
+  exits: [
+    { id: "in_villam", name: "In villam", rect: [430, 280, 100, 150], walk: [480, 445], to: "atrium", spawn: [480, 488], dir: "top" }
+  ],
+  draw(ctx, t) {
+    skyGradient(ctx, "#e8b06a", "#e8c98a", "#f4e2b8");
+    cloud(ctx, (200 + t * 7) % 1100 - 70, 80, 1);
+    cloud(ctx, (700 + t * 5) % 1100 - 70, 130, 0.7);
+    poly(ctx, [[0, 300], [260, 210], [520, 300]], "#b8a06a");
+    poly(ctx, [[420, 300], [700, 195], [960, 300]], "#a8905e");
+    R(ctx, 0, 300, 960, 130, "#c9b06a");
+    for (let i = 0; i < 12; i++) lineC(ctx, 610 + i * 16, 320, 606 + i * 16, 396, "#a8905e", 2);
+    homo(ctx, 640, 392, 0.4, { tunica: "#8a7a5e", capillus: "#3e2a1e" }, t);
+    homo(ctx, 700, 396, 0.4, { tunica: "#7a6a4e", capillus: "#3e2a1e" }, t);
+    homo(ctx, 755, 390, 0.4, { tunica: "#8a7a5e", capillus: "#3e2a1e" }, t);
+    R(ctx, 0, 430, 960, 110, "#c9a06a");
+    R(ctx, 0, 430, 960, 8, "#a8805e");
+    for (let i = 0; i < 14; i++) ell(ctx, 40 + i * 70, 470 + (i % 3) * 22, 8, 4, "#b08a5e");
+    R(ctx, 330, 240, 300, 190, "#b8a67e", "#8a7a54");
+    poly(ctx, [[320, 240], [640, 240], [480, 196]], "#a8563e", "#7a3b2e");
+    R(ctx, 430, 280, 100, 150, "#3e2a22");
+    R(ctx, 442, 292, 76, 138, "#241f28");
+    R(ctx, 785, 380, 75, 60, "#8a8a8a", "#5e5e5e");
+    R(ctx, 797, 330, 52, 56, "#9a9a9a", "#5e5e5e");
+    poly(ctx, [[797, 330], [849, 330], [823, 312]], "#9a9a9a", "#5e5e5e");
+    txt(ctx, "ROMAE", 823, 352, 13, "#3e3e3e", "center");
+    txt(ctx, "VI", 823, 370, 13, "#3e3e3e", "center");
+    equusFig(ctx, 160, 462, 1, t);
+    homo(ctx, 302, 478, 1, { tunica: "#7a6a4e", pallium: "#5e4e3e", capillus: "#3e2a1e", barba: true }, t);
+  }
+};
+</script>
+
+<script id="villa-engine">
+"use strict";
+
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const W = 960, H = 540;
+const popup = document.getElementById("verb-menu");
+let pending = null, fade = null, hover = null, lastT = 0, dlg = null;
+const narrQueue = [];
+let narrTimer = null;
+let audioCtx = null;
+
+function rrPath(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function R(c, x, y, w, h, col, line) {
+  rrPath(c, x, y, w, h, 5);
+  if (col && col !== "none") { c.fillStyle = col; c.fill(); }
+  if (line) { c.strokeStyle = line; c.lineWidth = 2; c.stroke(); }
+}
+function ell(c, cx, cy, rx, ry, col, line) {
+  c.beginPath();
+  c.ellipse(cx, cy, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+  if (col && col !== "none") { c.fillStyle = col; c.fill(); }
+  if (line) { c.strokeStyle = line; c.lineWidth = 2; c.stroke(); }
+}
+function poly(c, pts, col, line) {
+  c.beginPath();
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+  c.closePath();
+  if (col && col !== "none") { c.fillStyle = col; c.fill(); }
+  if (line) { c.strokeStyle = line; c.lineWidth = 2; c.stroke(); }
+}
+function lineC(c, x1, y1, x2, y2, col, w) {
+  c.strokeStyle = col; c.lineWidth = w || 2; c.lineCap = "round";
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+}
+function txt(c, s, x, y, size, col, align) {
+  c.font = size + "px Georgia, serif";
+  c.fillStyle = col; c.textAlign = align || "left";
+  c.fillText(s, x, y);
+}
+function skyGradient(c, top, mid, bot) {
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, top); g.addColorStop(0.55, mid); g.addColorStop(1, bot);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+function cloud(c, x, y, s) {
+  c.fillStyle = "rgba(255,255,255,0.85)";
+  ell(c, x, y, 34 * s, 12 * s, "rgba(255,255,255,0.85)");
+  ell(c, x + 26 * s, y + 4 * s, 26 * s, 10 * s, "rgba(255,255,255,0.85)");
+  ell(c, x - 26 * s, y + 5 * s, 24 * s, 9 * s, "rgba(255,255,255,0.85)");
+}
+function door(c, x, y, w, h) {
+  R(c, x - 7, y - 7, w + 14, h + 12, "#c9b18a", "#8a7a54");
+  R(c, x, y, w, h, "#241f28");
+  for (let i = 1; i < 4; i++) lineC(c, x + (w / 4) * i, y + 4, x + (w / 4) * i, y + h - 4, "#3e2a22", 2);
+  R(c, x - 7, y - 14, w + 14, 10, "#8a5a2b", "#5e3c1e");
+}
+function frescoPanel(c, x, y, w, h, t) {
+  R(c, x - 5, y - 5, w + 10, h + 10, "#d4a545", "#8a6a2e");
+  R(c, x, y, w, h, "#3e4a5e");
+  const n = Math.max(2, Math.floor(w / 60));
+  for (let i = 0; i < n; i++) {
+    const sx = x + 22 + i * ((w - 44) / Math.max(1, n - 1));
+    const sy = y + h - 30;
+    ell(c, sx, sy - 16, 7, 7, "#d9b48a");
+    lineC(c, sx, sy - 9, sx, sy + 8, "#e8dcc8", 5);
+    ell(c, sx + 8, sy - 2, 6, 8, "#b03a3a", "#7a2525");
+    lineC(c, sx - 6, sy + 10, sx - 10, sy - 26, "#c9c9c9", 2);
+  }
+}
+function amphora(c, x, y, s) {
+  ell(c, x, y - 26 * s, 13 * s, 20 * s, "#b06a3e", "#7a4426");
+  R(c, x - 4 * s, y - 54 * s, 8 * s, 16 * s, "#b06a3e", "#7a4426");
+  R(c, x - 7 * s, y - 6 * s, 14 * s, 6 * s, "#7a4426");
+  c.strokeStyle = "#7a4426"; c.lineWidth = 3 * s;
+  c.beginPath(); c.arc(x - 12 * s, y - 44 * s, 7 * s, 0, Math.PI); c.stroke();
+  c.beginPath(); c.arc(x + 12 * s, y - 44 * s, 7 * s, 0, Math.PI); c.stroke();
+}
+function cypress(c, x, y, s) {
+  lineC(c, x, y, x, y - 20 * s, "#5e3c1e", 5 * s);
+  ell(c, x, y - 74 * s, 15 * s, 62 * s, "#3e5e2e", "#2e4e1e");
+}
+function flame(c, x, y, s, t) {
+  const f = Math.sin(t * 13) + Math.sin(t * 7.3);
+  ell(c, x, y - 10 * s, (13 + f * 2) * s, (17 + f * 2) * s, "#e8752e");
+  ell(c, x, y - 8 * s, (8.5 + f) * s, (11 + f) * s, "#f4b03a");
+  ell(c, x, y - 6 * s, 4.5 * s, 6.5 * s, "#f4e2b8");
+}
+function smoke(c, x, y, t) {
+  for (let i = 0; i < 5; i++) {
+    const p = (t * 0.22 + i * 0.2) % 1;
+    const yy = y - p * 140;
+    const xx = x + Math.sin(p * 6 + i * 1.7) * 16;
+    ell(c, xx, yy, 8 + p * 12, 7 + p * 10, "rgba(160,150,160," + ((1 - p) * 0.25).toFixed(3) + ")");
+  }
+}
+function waterShine(c, cx, cy, rx, t) {
+  for (let i = 0; i < 3; i++) {
+    const off = Math.sin(t * 1.2 + i * 2.1) * rx * 0.25;
+    c.strokeStyle = "rgba(255,255,255," + (0.22 + 0.14 * Math.sin(t * 2 + i)).toFixed(3) + ")";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(cx - rx * 0.55 + off, cy - 6 + i * 6);
+    c.lineTo(cx + rx * 0.35 + off, cy - 6 + i * 6);
+    c.stroke();
+  }
+}
+function homo(c, x, y, s, o, t) {
+  o = o || {};
+  c.save(); c.translate(x, y); c.scale(s, s);
+  const stone = !!o.statua;
+  const skin = stone ? "#b8b0a0" : "#d9b48a";
+  const ink = stone ? "#8a8378" : "#8a5a3b";
+  const bob = stone ? 0 : Math.sin(t * 1.6 + x * 0.013) * 1.2;
+  const stoop = o.stoop ? 5 : 0;
+  ell(c, 0, 2, 20, 5, "rgba(0,0,0,0.25)");
+  const hipY = -34 + bob * 0.3;
+  if (o.femina || stone) {
+    poly(c, [[-13, hipY - 26 + bob], [13, hipY - 26 + bob], [19, -2], [-19, -2]], o.tunica || "#e8dcc8", ink);
+  } else {
+    lineC(c, -5, hipY, -6, -2, skin, 6);
+    lineC(c, 5, hipY, 6, -2, skin, 6);
+    poly(c, [[-14, hipY - 26 + bob], [14, hipY - 26 + bob], [17, hipY + 6], [-17, hipY + 6]], o.tunica || "#6e5a7a", ink);
+  }
+  if (o.pallium) poly(c, [[-14, hipY - 26 + bob], [3, hipY - 26 + bob], [-1, hipY + 10], [-18, hipY + 8]], o.pallium, ink);
+  const hy = hipY - 44 + bob + (o.stoop ? 4 : 0);
+  const hx = stoop;
+  lineC(c, -13, hipY - 22 + bob, -18, hipY - 2 + bob, skin, 5);
+  lineC(c, 13, hipY - 22 + bob, 18 + stoop, hipY - 2 + bob, skin, 5);
+  ell(c, hx, hy, 13, 13, skin, ink);
+  c.fillStyle = stone ? "#a8a090" : (o.capillus || "#4a2e1e");
+  c.beginPath(); c.arc(hx, hy - 2, 13, Math.PI, 0); c.fill();
+  if (o.femina) {
+    ell(c, hx - 11, hy + 6, 4, 10, o.capillus || "#4a2e1e");
+    ell(c, hx + 11, hy + 6, 4, 10, o.capillus || "#4a2e1e");
+  }
+  if (o.barba) {
+    c.fillStyle = stone ? "#a8a090" : (o.capillus || "#c9c9c9");
+    c.beginPath(); c.arc(hx, hy + 5, 9, 0, Math.PI); c.fill();
+  }
+  if (!stone) {
+    ell(c, hx - 4, hy + 1, 1.5, 1.5, "#22303c");
+    ell(c, hx + 4, hy + 1, 1.5, 1.5, "#22303c");
+  }
+  c.restore();
+}
+function luciusFig(c, x, y, s, t, moving, dir, phase) {
+  c.save(); c.translate(x, y); c.scale(dir * s, s);
+  const swing = moving ? Math.sin(phase) : 0;
+  const bob = moving ? Math.abs(Math.sin(phase)) * 2 : Math.sin(t * 2) * 1.2;
+  ell(c, 0, 2, 20, 5, "rgba(0,0,0,0.25)");
+  const hipY = -34 + bob * 0.3;
+  lineC(c, -5, hipY, -7 + swing * 8, -2, "#d9b48a", 6);
+  lineC(c, 5, hipY, 7 - swing * 8, -2, "#d9b48a", 6);
+  ell(c, -7 + swing * 8, -1, 4, 2.5, "#5e3c1e");
+  ell(c, 7 - swing * 8, -1, 4, 2.5, "#5e3c1e");
+  poly(c, [[-14, hipY - 26 + bob], [14, hipY - 26 + bob], [17, hipY + 6], [-17, hipY + 6]], "#3e6e8e", "#22303c");
+  lineC(c, -15, hipY - 6 + bob, 15, hipY - 6 + bob, "#8a5a2b", 3);
+  lineC(c, -13, hipY - 22 + bob, -19 - swing * 6, hipY - 2 + bob, "#d9b48a", 5);
+  lineC(c, 13, hipY - 22 + bob, 19 + swing * 6, hipY - 2 + bob, "#d9b48a", 5);
+  const hy = hipY - 44 + bob;
+  ell(c, 0, hy, 13, 13, "#d9b48a", "#8a5a3b");
+  c.fillStyle = "#4a2e1e";
+  c.beginPath(); c.arc(0, hy - 2, 13, Math.PI, 0); c.fill();
+  ell(c, -4, hy + 1, 1.6, 1.6, "#22303c");
+  ell(c, 4, hy + 1, 1.6, 1.6, "#22303c");
+  c.strokeStyle = "#8a5a3b"; c.lineWidth = 1.5;
+  c.beginPath(); c.arc(0, hy + 4, 5, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+  c.restore();
+}
+function felesFig(c, x, y, s, t, sleeping) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  ell(c, 0, 1, 16, 4, "rgba(0,0,0,0.25)");
+  const swish = Math.sin(t * 2) * 7;
+  c.strokeStyle = "#c98a3e"; c.lineWidth = 5; c.lineCap = "round";
+  c.beginPath(); c.moveTo(-11, -6); c.quadraticCurveTo(-26, -10 + swish, -22, -26 + swish); c.stroke();
+  ell(c, 0, -14, 13, 15, "#d9a45b", "#8a5a2b");
+  lineC(c, -6, -20, -2, -26, "#b07a3e", 3);
+  lineC(c, 2, -20, 6, -26, "#b07a3e", 3);
+  ell(c, 9, -32, 10, 9, "#d9a45b", "#8a5a2b");
+  poly(c, [[3, -38], [5, -48], [11, -40]], "#d9a45b", "#8a5a2b");
+  poly(c, [[12, -40], [17, -47], [18, -37]], "#d9a45b", "#8a5a2b");
+  if (sleeping || Math.sin(t * 0.7) > 0.97) {
+    lineC(c, 5, -32, 8, -32, "#22303c", 1.5);
+    lineC(c, 12, -32, 15, -32, "#22303c", 1.5);
+  } else {
+    ell(c, 6.5, -33, 1.5, 1.8, "#22303c");
+    ell(c, 13.5, -33, 1.5, 1.8, "#22303c");
+  }
+  c.restore();
+}
+function equusFig(c, x, y, s, t) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  ell(c, 0, 2, 44, 6, "rgba(0,0,0,0.25)");
+  const swish = Math.sin(t * 1.8) * 6;
+  c.strokeStyle = "#5e3c1e"; c.lineWidth = 6; c.lineCap = "round";
+  c.beginPath(); c.moveTo(36, -52); c.quadraticCurveTo(52, -44 + swish, 48, -22 + swish); c.stroke();
+  lineC(c, -22, -30, -24, -2, "#8a5a3b", 7);
+  lineC(c, -8, -30, -6, -2, "#8a5a3b", 7);
+  lineC(c, 18, -30, 20, -2, "#8a5a3b", 7);
+  lineC(c, 30, -30, 34, -2, "#8a5a3b", 7);
+  ell(c, 4, -46, 36, 19, "#8a5a3b", "#5e3c1e");
+  poly(c, [[-24, -52], [-38, -76], [-28, -80], [-14, -56]], "#8a5a3b", "#5e3c1e");
+  ell(c, -36, -80, 13, 8, "#8a5a3b", "#5e3c1e");
+  poly(c, [[-42, -86], [-44, -94], [-38, -88]], "#8a5a3b", "#5e3c1e");
+  lineC(c, -26, -84, -14, -58, "#5e3c1e", 5);
+  ell(c, -40, -82, 1.8, 1.8, "#22303c");
+  c.restore();
+}
+function gallinaFig(c, x, y, s, t, off) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  const peck = Math.max(0, Math.sin(t * 3 + off)) * 7;
+  ell(c, 0, 1, 12, 3, "rgba(0,0,0,0.22)");
+  lineC(c, -3, -8, -4, 0, "#c98a3e", 2.5);
+  lineC(c, 4, -8, 5, 0, "#c98a3e", 2.5);
+  ell(c, 0, -14, 11, 9, "#f4ecd8", "#b8a67e");
+  poly(c, [[-9, -18], [-16, -24], [-8, -22]], "#e8dcc8", "#b8a67e");
+  ell(c, 8, -22 + peck, 5.5, 5.5, "#f4ecd8", "#b8a67e");
+  poly(c, [[6, -27 + peck], [8, -32 + peck], [10, -27 + peck]], "#b03a3a");
+  poly(c, [[13, -22 + peck], [18, -20 + peck], [13, -19 + peck]], "#d9a45b");
+  ell(c, 9.5, -23 + peck, 1.2, 1.2, "#22303c");
+  c.restore();
+}
+
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+}
+function tone(freq, dur, type, vol, when) {
+  if (!audioCtx || !G.soundOn) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || "sine"; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(vol || 0.1, when + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(when); o.stop(when + dur + 0.05);
+}
+function sonus(kind) {
+  if (!G.soundOn) return;
+  ensureAudio();
+  if (!audioCtx) return;
+  const n = audioCtx.currentTime;
+  if (kind === "click") tone(660, 0.06, "square", 0.04, n);
+  else if (kind === "collect") { tone(523, 0.09, "sine", 0.1, n); tone(784, 0.12, "sine", 0.1, n + 0.08); }
+  else if (kind === "quest") { tone(392, 0.1, "triangle", 0.1, n); tone(523, 0.1, "triangle", 0.1, n + 0.09); tone(659, 0.16, "triangle", 0.1, n + 0.18); }
+  else if (kind === "success") { tone(523, 0.1, "sine", 0.1, n); tone(659, 0.1, "sine", 0.1, n + 0.09); tone(784, 0.1, "sine", 0.1, n + 0.18); tone(1047, 0.22, "sine", 0.1, n + 0.27); }
+  else if (kind === "fire") { tone(180, 0.3, "sawtooth", 0.05, n); tone(240, 0.25, "sawtooth", 0.04, n + 0.1); }
+  else if (kind === "meow") {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(700, n);
+    o.frequency.linearRampToValueAtTime(1100, n + 0.12);
+    o.frequency.linearRampToValueAtTime(500, n + 0.35);
+    g.gain.setValueAtTime(0.0001, n);
+    g.gain.exponentialRampToValueAtTime(0.07, n + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, n + 0.4);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(n); o.stop(n + 0.45);
+  }
+}
+
+function narrare(qui, text) {
+  narrQueue.push({ qui, text });
+  if (narrQueue.length === 1) showNextNarr();
+}
+function showNextNarr() {
+  const el = document.querySelector("#narratio .n-text");
+  const cur = narrQueue[0];
+  if (!cur) { el.textContent = "In villa Aurelia es. Premendo in scena Lucium ducis."; return; }
+  el.textContent = (cur.qui ? cur.qui + ": " : "") + cur.text + (narrQueue.length > 1 ? "  ▸" : "");
+  clearTimeout(narrTimer);
+  narrTimer = setTimeout(advanceNarr, 4500);
+}
+function advanceNarr() {
+  if (narrQueue.length === 0) return;
+  narrQueue.shift();
+  showNextNarr();
+}
+
+function openDialog(lines, onDone) { dlg = { lines, i: 0, onDone }; showDlgLine(); }
+function showDlgLine() {
+  const d = document.getElementById("dialogue");
+  if (!dlg) { d.classList.add("hidden"); return; }
+  d.classList.remove("hidden");
+  d.querySelector(".d-qui").textContent = dlg.lines[dlg.i][0];
+  d.querySelector(".d-text").textContent = dlg.lines[dlg.i][1];
+}
+function advanceDlg() {
+  if (!dlg) return;
+  dlg.i++;
+  if (dlg.i >= dlg.lines.length) {
+    const cb = dlg.onDone;
+    dlg = null;
+    document.getElementById("dialogue").classList.add("hidden");
+    if (cb) cb();
+  } else showDlgLine();
+}
+
+const api = {
+  say(text) { narrare(null, text); },
+  dialog(lines, onDone) { openDialog(lines, onDone); },
+  give(id) { G.add(id); sonus("collect"); renderArca(); },
+  take(id) { G.remove(id); renderArca(); },
+  sonus(kind) { sonus(kind); },
+  refresh() { renderArca(); renderNegotia(); },
+  activare(id) {
+    if (G.negotia[id]) return;
+    G.negotia[id] = "activus";
+    sonus("quest");
+    const n = NEGOTIA.find(n => n.id === id);
+    narrare(null, "Novum negotium: " + (n ? n.titulus : id));
+    renderNegotia();
+  },
+  perficere(id) {
+    if (G.negotia[id] === "perfectus") return;
+    G.negotia[id] = "perfectus";
+    sonus("success");
+    const n = NEGOTIA.find(n => n.id === id);
+    narrare(null, "Negotium perfectum: " + (n ? n.titulus : id));
+    renderNegotia();
+  },
+  finis() { document.getElementById("finis-screen").classList.remove("hidden"); }
+};
+
+function renderArca() {
+  const box = document.getElementById("arca-chips");
+  box.innerHTML = "";
+  if (G.inventory.length === 0) {
+    box.innerHTML = '<span class="arca-empty">Arca vacua est.</span>';
+    return;
+  }
+  G.inventory.forEach(id => {
+    const it = ITEMS[id];
+    if (!it) return;
+    const b = document.createElement("button");
+    b.className = "arca-chip" + (G.selected === id ? " selected" : "");
+    b.innerHTML = it.icon + "<span>" + it.la + "</span>";
+    b.addEventListener("click", () => clickItem(id));
+    box.appendChild(b);
+  });
+}
+function clickItem(id) {
+  if (dlg) return;
+  closePopup();
+  if (G.selected === id) { G.selected = null; renderArca(); return; }
+  if (G.selected) {
+    const a = G.selected;
+    G.selected = null;
+    renderArca();
+    conferre(api, a, id);
+    return;
+  }
+  G.selected = id;
+  renderArca();
+  narrare(null, ITEMS[id].la + " selectum est. Nunc rem in scena preme.");
+}
+
+function renderNegotia() {
+  const list = document.getElementById("negotia-list");
+  const badge = document.getElementById("negotia-badge");
+  const count = NEGOTIA.filter(n => G.negotia[n.id] === "activus").length;
+  badge.classList.toggle("hidden", count === 0);
+  badge.textContent = count;
+  const active = NEGOTIA.filter(n => G.negotia[n.id]);
+  if (active.length === 0) {
+    list.innerHTML = '<p class="n-empty">Nulla negotia adhuc sunt.</p>';
+    return;
+  }
+  list.innerHTML = "";
+  active.forEach(n => {
+    const done = G.negotia[n.id] === "perfectus";
+    const div = document.createElement("div");
+    div.className = "negotium" + (done ? " perfectum" : "");
+    const h = document.createElement("h3");
+    h.textContent = (done ? "✓ " : "") + n.titulus;
+    const p = document.createElement("p");
+    p.textContent = n.desc;
+    const st = document.createElement("div");
+    st.className = "status";
+    st.textContent = done ? "PERFECTVM" : "ACTIVVM";
+    div.appendChild(h); div.appendChild(p); div.appendChild(st);
+    list.appendChild(div);
+  });
+}
+
+function closePopup() { popup.classList.add("hidden"); popup.innerHTML = ""; }
+function openPopup(spot) {
+  const item = G.selected;
+  const rows = [];
+  if (spot.verbs && spot.verbs.specta) rows.push(["specta", "SPECTA"]);
+  if (!item) {
+    if (spot.verbs.sume) rows.push(["sume", "SUME"]);
+    if (spot.verbs.loquere) rows.push(["loquere", "LOQVERE"]);
+    if (spot.verbs.aperi) rows.push(["aperi", "APERI"]);
+    if (spot.verbs.utere) rows.push(["utere", "VTERE …"]);
+    if (spot.verbs.da) rows.push(["da", "DA …"]);
+  } else {
+    if (spot.verbs.utere) rows.push(["utere", "VTERE: " + ITEMS[item].la]);
+    if (spot.verbs.da) rows.push(["da", "DA: " + ITEMS[item].la]);
+  }
+  if (rows.length === 0) { narrare(null, "Hoc modo rem adhibere non potes."); return; }
+  popup.innerHTML = "";
+  const title = document.createElement("div");
+  title.className = "vm-title";
+  title.textContent = spot.name;
+  popup.appendChild(title);
+  rows.forEach(([verb, label]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.addEventListener("click", () => {
+      const it = G.selected;
+      closePopup();
+      startSpotAction(spot, verb, it);
+    });
+    popup.appendChild(b);
+  });
+  const c = document.createElement("button");
+  c.className = "vm-cancel";
+  c.textContent = "CANCELLA";
+  c.addEventListener("click", closePopup);
+  popup.appendChild(c);
+  popup.classList.remove("hidden");
+  positionPopup(spot);
+}
+function positionPopup(spot) {
+  const wrap = document.getElementById("stage-wrap");
+  const scale = canvas.clientWidth / W;
+  const r = spot.rect;
+  const pw = popup.offsetWidth, ph = popup.offsetHeight;
+  let x = (r[0] + r[2]) * scale + 8;
+  let y = r[1] * scale;
+  if (x + pw > wrap.clientWidth - 4) x = r[0] * scale - pw - 8;
+  x = Math.max(4, Math.min(x, wrap.clientWidth - pw - 4));
+  y = Math.max(4, Math.min(y, wrap.clientHeight - ph - 4));
+  popup.style.left = x + "px";
+  popup.style.top = y + "px";
+}
+
+function startSpotAction(spot, verb, item) {
+  const p = G.player;
+  p.tx = spot.walk[0]; p.ty = spot.walk[1]; p.moving = true;
+  pending = { type: "verb", spot, verb, item };
+}
+function startExit(ex) {
+  const p = G.player;
+  p.tx = ex.walk[0]; p.ty = ex.walk[1]; p.moving = true;
+  pending = { type: "exit", ex };
+}
+function walkTo(x, y) {
+  const a = SCENES[G.scene].walkArea;
+  const p = G.player;
+  p.tx = Math.max(a[0], Math.min(a[2], x));
+  p.ty = Math.max(a[1], Math.min(a[3], y));
+  p.moving = true;
+  pending = null;
+}
+function arrive() {
+  if (!pending) return;
+  const pd = pending;
+  pending = null;
+  if (pd.type === "verb") agere(api, pd.spot, pd.verb, pd.item);
+  else if (pd.type === "exit") fade = { phase: "out", a: 0, to: pd.ex.to, spawn: pd.ex.spawn };
+}
+
+function hit(r, pt) { return pt.x >= r[0] && pt.x <= r[0] + r[2] && pt.y >= r[1] && pt.y <= r[1] + r[3]; }
+function toLogical(e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) * (W / rect.width), y: (e.clientY - rect.top) * (H / rect.height) };
+}
+function spotAt(pt) {
+  const spots = SCENES[G.scene].spots(G);
+  for (let i = spots.length - 1; i >= 0; i--) if (hit(spots[i].rect, pt)) return spots[i];
+  return null;
+}
+function exitAt(pt) {
+  for (const ex of SCENES[G.scene].exits) if (hit(ex.rect, pt)) return ex;
+  return null;
+}
+
+canvas.addEventListener("click", e => {
+  ensureAudio();
+  sonus("click");
+  if (dlg) { advanceDlg(); return; }
+  if (!popup.classList.contains("hidden")) closePopup();
+  const pt = toLogical(e);
+  const s = spotAt(pt);
+  if (s) { openPopup(s); return; }
+  const ex = exitAt(pt);
+  if (ex) { startExit(ex); return; }
+  walkTo(pt.x, pt.y);
+});
+canvas.addEventListener("mousemove", e => {
+  const pt = toLogical(e);
+  const s = spotAt(pt);
+  const ex = s ? null : exitAt(pt);
+  hover = s ? { kind: "spot", obj: s } : (ex ? { kind: "exit", obj: ex } : null);
+  canvas.style.cursor = hover ? "pointer" : "crosshair";
+});
+canvas.addEventListener("mouseleave", () => { hover = null; });
+canvas.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  G.selected = null;
+  renderArca();
+  closePopup();
+});
+
+function drawExits(t) {
+  for (const ex of SCENES[G.scene].exits) {
+    const r = ex.rect;
+    const cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2;
+    const s = 13;
+    ctx.save();
+    ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 3 + cx * 0.01);
+    ctx.fillStyle = "#d4a545"; ctx.strokeStyle = "#4a3316"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ex.dir === "left") { ctx.moveTo(cx - s, cy); ctx.lineTo(cx + s * 0.6, cy - s * 0.7); ctx.lineTo(cx + s * 0.6, cy + s * 0.7); }
+    else if (ex.dir === "right") { ctx.moveTo(cx + s, cy); ctx.lineTo(cx - s * 0.6, cy - s * 0.7); ctx.lineTo(cx - s * 0.6, cy + s * 0.7); }
+    else if (ex.dir === "top") { ctx.moveTo(cx, cy - s); ctx.lineTo(cx - s * 0.7, cy + s * 0.6); ctx.lineTo(cx + s * 0.7, cy + s * 0.6); }
+    else { ctx.moveTo(cx, cy + s); ctx.lineTo(cx - s * 0.7, cy - s * 0.6); ctx.lineTo(cx + s * 0.7, cy - s * 0.6); }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawHover() {
+  if (!hover) return;
+  const r = hover.obj.rect;
+  ctx.save();
+  ctx.strokeStyle = "#ffd98a"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+  ctx.strokeRect(r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6);
+  ctx.setLineDash([]);
+  const label = hover.obj.name;
+  ctx.font = "16px Georgia, serif";
+  const w = ctx.measureText(label).width + 18;
+  let lx = r[0] + r[2] / 2 - w / 2;
+  let ly = r[1] - 32;
+  if (ly < 4) ly = r[1] + r[3] + 8;
+  lx = Math.max(4, Math.min(lx, W - w - 4));
+  ctx.fillStyle = "rgba(36,31,40,0.92)"; ctx.strokeStyle = "#d4a545";
+  ctx.beginPath(); ctx.rect(lx, ly, w, 25); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#f4ecf4"; ctx.textAlign = "center";
+  ctx.fillText(label, lx + w / 2, ly + 18);
+  ctx.restore();
+}
+
+function update(dt) {
+  const p = G.player;
+  if (p.moving && p.tx !== null) {
+    const dx = p.tx - p.x, dy = p.ty - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 4) {
+      p.x = p.tx; p.y = p.ty; p.moving = false; p.tx = null; p.ty = null;
+      arrive();
+    } else {
+      const step = Math.min(d, 260 * dt);
+      p.x += dx / d * step; p.y += dy / d * step;
+      if (Math.abs(dx) > 2) p.dir = dx >= 0 ? 1 : -1;
+      p.phase += dt * 11;
+    }
+  }
+  if (fade) {
+    if (fade.phase === "out") {
+      fade.a += dt * 2.4;
+      if (fade.a >= 1) {
+        fade.a = 1;
+        G.scene = fade.to;
+        const p2 = G.player;
+        p2.x = fade.spawn[0]; p2.y = fade.spawn[1];
+        p2.tx = null; p2.ty = null; p2.moving = false;
+        hover = null;
+        closePopup();
+        document.getElementById("scene-name").textContent = SCENES[G.scene].name;
+        fade.phase = "in";
+      }
+    } else {
+      fade.a -= dt * 2.4;
+      if (fade.a <= 0) fade = null;
+    }
+  }
+}
+function draw(t) {
+  ctx.clearRect(0, 0, W, H);
+  const scene = SCENES[G.scene];
+  scene.draw(ctx, t);
+  drawExits(t);
+  const p = G.player;
+  const a = scene.walkArea;
+  const sc = 0.78 + Math.max(0, Math.min(1, (p.y - a[1]) / (a[3] - a[1]))) * 0.3;
+  luciusFig(ctx, p.x, p.y, sc, t, p.moving, p.dir, p.phase);
+  drawHover();
+  if (fade) {
+    ctx.fillStyle = "rgba(20,16,24," + Math.max(0, Math.min(1, fade.a)).toFixed(3) + ")";
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+function loop(ms) {
+  const t = ms / 1000;
+  const dt = Math.min(0.05, lastT ? t - lastT : 0.016);
+  lastT = t;
+  update(dt);
+  draw(t);
+  requestAnimationFrame(loop);
+}
+
+function startGame() {
+  resetState();
+  pending = null; fade = null; hover = null; dlg = null;
+  narrQueue.length = 0;
+  closePopup();
+  document.getElementById("dialogue").classList.add("hidden");
+  document.getElementById("negotia-panel").classList.add("hidden");
+  document.getElementById("title-screen").classList.add("hidden");
+  document.getElementById("finis-screen").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  document.getElementById("scene-name").textContent = SCENES[G.scene].name;
+  document.getElementById("sonus-btn").textContent = G.soundOn ? "SONVS: ADEST" : "SONVS: ABEST";
+  renderArca();
+  renderNegotia();
+  showNextNarr();
+  intro(api);
+}
+
+document.getElementById("incipe").addEventListener("click", () => { ensureAudio(); startGame(); });
+document.getElementById("iterum").addEventListener("click", startGame);
+document.getElementById("perge").addEventListener("click", () => document.getElementById("finis-screen").classList.add("hidden"));
+document.getElementById("renova-btn").addEventListener("click", () => {
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("finis-screen").classList.add("hidden");
+  document.getElementById("title-screen").classList.remove("hidden");
+});
+document.getElementById("negotia-btn").addEventListener("click", () => {
+  renderNegotia();
+  document.getElementById("negotia-panel").classList.toggle("hidden");
+});
+document.getElementById("negotia-close").addEventListener("click", () => document.getElementById("negotia-panel").classList.add("hidden"));
+document.getElementById("sonus-btn").addEventListener("click", () => {
+  G.soundOn = !G.soundOn;
+  document.getElementById("sonus-btn").textContent = G.soundOn ? "SONVS: ADEST" : "SONVS: ABEST";
+  if (G.soundOn) sonus("click");
+});
+document.getElementById("narratio").addEventListener("click", advanceNarr);
+document.getElementById("dialogue").addEventListener("click", advanceDlg);
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
