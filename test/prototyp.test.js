@@ -21,16 +21,20 @@ vm.createContext(sandbox);
 vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, FLOOR, BASIN, VIA, HOTSPOTS, WALK_FRAME_COUNT, IDLE_FRAME_COUNT, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, depthScale, spriteScale, animationFrame, crossesBasin, inBasin };", sandbox);
 const P = sandbox.__p;
 
-console.log("\n== Pixelstil und Animation ==");
+console.log("\n== Auflösung, Konturen und Animation ==");
 for (const [label, source] of [["HTML", html], ["SVG", svg]]) {
-  ok(source.includes('viewBox="0 0 640 360"'), label + ": echte 640x360-Pixelbuehne");
-  ok(source.includes('shape-rendering="crispEdges"'), label + ": harte Pixelkanten");
-  ok(!/<(linearGradient|radialGradient|filter)\b/.test(source), label + ": keine weichen Verlaeufe oder Filter");
+  ok(source.includes('viewBox="0 0 1280 720"'), label + ": native 1280x720-Buehne");
+  ok(source.includes('shape-rendering="geometricPrecision"'), label + ": weiche Kantenglaettung");
+  ok(!source.includes('crispEdges'), label + ": keine harten Pixelstufen mehr");
+  ok(!/<filter\b/.test(source), label + ": keine Weichzeichnerfilter");
+  ok((source.match(/<(linearGradient|radialGradient)\b/g) || []).length === 2, label + ": zwei gezielte Materialverlaeufe");
   const animations = [...source.matchAll(/<animate\b[^>]*>/g)];
   ok(animations.length > 0 && animations.every(a => a[0].includes('calcMode="discrete"')), label + ": alle Ambient-Animationen mit diskreten Frames");
 }
-ok(html.includes("image-rendering: pixelated"), "HTML: Nearest-Neighbor-Skalierung");
-ok(svg.includes('id="detaillierungen"'), "Eigene feine Detailebene fuer Holz, Putz, Fresken, Mosaik und Requisiten");
+ok(html.includes("image-rendering: auto"), "HTML: weiche statt nearest-neighbor Skalierung");
+ok(svg.includes('id="detaillierungen"'), "Detailebene fuer Holz, Putz, Fresken, Mosaik und Requisiten");
+ok(svg.includes('id="detail-fein"'), "Zusaetzliche 1280x720-Feidetail-Ebene mit weichen Licht- und Formenebenen");
+ok(svg.includes("<path d="), "Gerundete Pfadkonturen statt ausschliesslich kantiger Polygone");
 ok(P.WALK_FRAME_COUNT === 12, "Zwoelf ausformulierte Gang-Sprites");
 ok(P.IDLE_FRAME_COUNT === 8, "Acht Idle-Sprites inklusive Blinzeln");
 function frameMarkup(prefix, count) {
@@ -149,7 +153,7 @@ const domSandbox = {
 vm.createContext(domSandbox);
 vm.runInContext(m[1], domSandbox);
 const domEl = id => domElements.get(id);
-ok(domEl("lucius").getAttribute("transform") === "translate(240 340) scale(1 1)", "Lucius startet auf dem feinen Pixelraster");
+ok(domEl("lucius").getAttribute("transform") === "translate(480 680) scale(1 1)", "Lucius startet auf dem nativen 1280x720-Raster");
 ok(domEl("idle-frame-0").getAttribute("visibility") === "visible" && domEl("walk-frame-0").getAttribute("visibility") === "hidden", "Initial ist genau ein Idle-Sprite sichtbar");
 pendingFrame(500);
 ok(domEl("idle-frame-1").getAttribute("visibility") === "visible" && domEl("idle-frame-0").getAttribute("visibility") === "hidden", "Idle-Atemzug schaltet zum naechsten Vollbild-Sprite");
