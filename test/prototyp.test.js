@@ -21,40 +21,43 @@ vm.createContext(sandbox);
 vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, ACCEL, DECEL, FLOOR, BASIN, VIA, HOTSPOTS, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, movementView, depthScale, spriteScale, crossesBasin, inBasin, motionPose, gaitFoot, solveLimb, blinkAmount, remainingDistance, STANCE_PHASE, pixel, pixelAngle, G, ITEMS, itemLabel, agere };", sandbox);
 const P = sandbox.__p;
 
-console.log("\n== Comic-Stil und Rig-Struktur ==");
+console.log("\n== 8-Bit-Pixel-Art und Rig-Struktur ==");
 for (const [label, source] of [["HTML", html], ["SVG", svg]]) {
   ok(source.includes('viewBox="0 0 2560 1440"'), label + ": 2560x1440-Ausgabebuehne");
   ok(source.includes('width="2560" height="1440"'), label + ": verdoppelte physische SVG-Ausgabegroesse");
-  ok(source.includes('shape-rendering="geometricPrecision"'), label + ": weiche Comic-Konturen statt Pixelkanten");
-  ok(source.includes('image-rendering="auto"') && !source.includes('pixelated'), label + ": keine problematische Pixel-Skalierung");
-  ok(/<(linearGradient|radialGradient)\b/.test(source) && !/<filter\b/.test(source), label + ": Comic-Farblaeufe ohne aufwendige Filter");
-  ok((source.match(/<path\b/g) || []).length >= 50, label + ": eigenstaendige Vektorillustration mit gebündelten Pfaden");
-  ok((source.match(/class="comic-ink"/g) || []).length >= 10, label + ": dunkle Comic-Konturen und Schraffuren");
-  ok(source.includes('data-comic-style="dark-fantasy"'), label + ": Dark-Fantasy-Stilvorlage ist aktiviert");
-  ok(source.includes('#17131a') && source.includes('#f05a1f') && source.includes('#ffd75a'), label + ": rauchige Dunkeltoene mit orange-goldenen Feuerakzenten");
+  ok(source.includes('shape-rendering="crispEdges"'), label + ": harte 8-Bit-Pixelkanten");
+  ok(source.includes('image-rendering="pixelated"'), label + ": Pixel-Skalierung ohne Weichzeichnung");
+  ok(!/<(linearGradient|radialGradient)\b/.test(source) && !/<filter\b/.test(source), label + ": keine Verlaeufe oder Weichzeichner");
+  ok((source.match(/<rect\b/g) || []).length >= 100, label + ": sichtbare Pixelbloecke statt glatter Flaechen");
+  ok((source.match(/class="pixel-8bit"/g) || []).length >= 10, label + ": gebündelte 8-Bit-Szene");
+  ok(source.includes('data-pixel-grid="8"') && source.includes('data-palette="16"'), label + ": gemeinsames Raster und 16-Farben-Palette");
+  ok(source.includes('#18142c') && source.includes('#f4d7a1') && source.includes('#63356d'), label + ": Retro-Palette mit Tunika und Clavus");
   const animations = [...source.matchAll(/<animate\b[^>]*>/g)];
-  ok(animations.length > 0, label + ": Feuer, Nebel und Wasser bleiben animiert");
+  ok(animations.length > 0 && animations.every(a => a[0].includes('calcMode="discrete"')), label + ": Nebel und Ambient-Animationen mit diskreten Frames");
   ok(!/id="(?:walk|idle)(?:-front|-back)?-frame-/.test(source), label + ": keine starr umgeschalteten Vollbild-Sprites mehr");
   ok((source.match(/class="rig-limb"/g) || []).length === 48, label + ": 48 dynamisch verbundene Gliedmassen-Segmente");
 }
-ok(html.includes("font-family: 'Trebuchet MS'"), "HTML: Comic-passende Typografie");
+const paletteColors = new Set([...svg.matchAll(/(?:fill|stroke)="(#[0-9a-fA-F]{6})"/g)].map(match => match[1]));
+ok(paletteColors.size <= 16, "SVG: tatsaechlich hoechstens 16 Farben");
+ok((svg.match(/<[a-zA-Z][^>]*>/g) || []).length < 1000, "SVG: reduzierte Elementzahl gegen Rasterierungsartefakte");
+ok(html.includes("font-family: 'Courier New'"), "HTML: Pixel-passende Monospace-Typografie");
 ok(html.match(/<svg\b[\s\S]*?<\/svg>/)[0] === svg.trim(), "HTML und SVG enthalten dieselbe Szene");
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
 ok(ids.length === new Set(ids).size, "Alle HTML-IDs sind eindeutig");
-ok(svg.includes('id="geist-nebel"'), "Szene: animierte Comic-Nebelschwaden");
+ok(svg.includes('id="geist-nebel"'), "Szene: diskrete 8-Bit-Nebelschwaden");
 ok(svg.includes('<g id="welt" transform="scale(2)">'), "Welt: 1280x720-Logik auf 2560x1440-Ausgabe abgebildet");
-ok(svg.includes('<g id="szene" transform="scale(1)">'), "Szene: Comic-Illustration in der bestehenden Weltlogik");
-ok(svg.includes('<rect x="0" y="0" width="1280" height="720" fill="#17191d"/>'), "Szene: düsterer Comic-Hintergrund");
-ok(svg.includes('id="detaillierungen"') && svg.includes('class="comic-ink"'), "Detailebene: Comic-Schraffuren und Funken");
-ok(svg.includes('<g id="hotspots" transform="scale(1)">'), "Hotspots bleiben positionsgleich in der Weltlogik");
-ok(svg.includes('<g id="lucius-rig" transform="scale(2)" shape-rendering="geometricPrecision" data-comic-rig="1">'), "Figur: Comic-Rig mit weichen Vektorkonturen");
-ok((svg.match(/class="comic-cape"/g) || []).length === 3, "Figur: Umhang in allen drei Richtungsansichten");
-ok((svg.match(/class="comic-magic"/g) || []).length >= 4, "Figur und Szene: orange-goldene Magieakzente");
-ok(!svg.includes('rig-pixel') && !svg.includes('fein-pixel') && !svg.includes('data-raster'), "Figur und Hintergrund: keine Pixel-Cluster mehr");
-ok((svg.match(/<[a-zA-Z][^>]*>/g) || []).length < 1000, "Szene: deutlich reduzierte SVG-Elementzahl gegen Rasterierungsartefakte");
-ok(!/<image\b/.test(svg), "Stilvorlage: keine eingebettete Referenzgrafik");
+ok(svg.includes('<g id="szene" transform="scale(1)" class="pixel-8bit">'), "Szene: grobes 8-Bit-Raster in der Weltlogik");
+ok(svg.includes('<rect x="0" y="0" width="1280" height="720" fill="#18142c"/>'), "Szene: einfarbiger 8-Bit-Hintergrund");
+ok(svg.includes('<g id="detaillierungen" transform="scale(1)" class="pixel-8bit" pointer-events="none">'), "Detailebene: sparsame Pixelcluster");
+ok(svg.includes('<g id="hotspots" transform="scale(1)">'), "Hotspots bleiben positionsgleich im Raster");
+ok(svg.includes('<g id="lucius-rig" transform="scale(2)" shape-rendering="crispEdges" data-pixel-grid="2" data-garment="tunica" data-style="8bit">'), "Figur: 8-Bit-Rig mit römischer Tunika");
+ok((svg.match(/class="rig-pixel"/g) || []).length >= 100, "Figur: über 100 quantisierte Pixelcluster");
+ok((svg.match(/class="roman-clavus"/g) || []).length === 3, "Figur: Clavus-Streifen in allen drei Ansichten");
+ok(svg.includes('data-age="15"') && svg.includes('data-garment="tunica"'), "Figur: 15-jähriger römischer Bürger statt Magier");
+const luciusSvg = svg.slice(svg.indexOf('<g id="lucius"'));
+ok(!/magia|flamma|flame|ignis|cappa/i.test(luciusSvg), "Figur: keine Flamme, kein Umhang und keine Magie-Attribute");
 for (const view of ["side", "front", "back"]) {
-  ok(svg.includes('id="' + view + '-head-form" transform="scale(0.76)"'), view + ": kleinere, menschlichere Kopfproportion");
+  ok(svg.includes('id="' + view + '-head-form" transform="scale(0.85)"'), view + ": jugendliche Kopfproportion für den 15-Jährigen");
 }
 for (const view of ["side", "front", "back"]) {
   ok(svg.includes('id="rig-' + view + '" class="rig-view" data-view="' + view + '"'), view + ": eigene Rig-Ansicht vorhanden");
@@ -77,7 +80,7 @@ ok(P.spriteScale(500) === 0.97 && P.spriteScale(690) === 1.03 && Math.abs(P.spri
 ok(P.spriteScale(501) > P.spriteScale(500) && P.spriteScale(500) !== 0.75, "Perspektivskalierung ohne diskrete Groessenspruenge");
 ok(P.STRIDE_LENGTH === 96 && Math.abs(P.PHASE_PER_PIXEL - Math.PI * 2 / 96) < 0.000001, "Kuerzerer, naturlicherer Gangzyklus mit streckengekoppelter Phase");
 ok(P.STANCE_PHASE === 0.6, "60 Prozent des Gangzyklus sind auf den bodenfesten Standfuß ausgelegt");
-ok(P.pixel(1.4) === 1 && P.pixel(1.5) === 2 && P.pixelAngle(1.26) === 1.5, "Gelenkkoordinaten und Winkel werden auf sichtbare Pixelwerte quantisiert");
+ok(P.pixel(1.4) === 2 && P.pixel(3) === 4 && P.pixelAngle(1.26) === 1.5, "Gelenkkoordinaten werden auf das grobe 8-Bit-Raster quantisiert");
 const idleA = P.motionPose(0, { moveBlend: 0, phase: 0, speed: 0 });
 const idleB = P.motionPose(0.5, { moveBlend: 0, phase: 0, speed: 0 });
 ok(idleA.blend === 0 && idleA.blink === 0, "Idle startet ohne Ganganteil und ohne Blinzeln");
@@ -262,7 +265,7 @@ tick(3500);
 ok(domEl("side-eyes-closed").getAttribute("opacity") === "1" && domEl("side-eyes-open").getAttribute("opacity") === "0", "Blinzeln steuert Augengruppen zum vollstaendigen Lidschluss");
 const hit = domEl("hit-impluvium");
 hit.listeners.mouseenter();
-ok(domEl("glow-impluvium").getAttribute("opacity") === "1" && domEl("status").textContent === "Impluvium", "Hover zeigt Comic-Rahmen und lateinischen Namen");
+ok(domEl("glow-impluvium").getAttribute("opacity") === "1" && domEl("status").textContent === "Impluvium", "Hover zeigt Pixelrahmen und lateinischen Namen");
 hit.listeners.mouseleave();
 ok(domEl("glow-impluvium").getAttribute("opacity") === "0", "Hover-Rahmen wird wieder ausgeblendet");
 hit.listeners.click({ stopPropagation() {} });
@@ -272,8 +275,8 @@ ok(/translate\(\d+\.\d+/.test(domEl("lucius").getAttribute("transform")), "Figur
 const gaitPoses = new Set();
 for (let i = 0; i < 24; i++) { tick(); gaitPoses.add(domEl("side-leg-near-upper").getAttribute("points")); }
 ok(gaitPoses.size > 10, "Gelenkposen aendern sich in vielen feinen Zwischenschritten");
-const integerPoses = [...gaitPoses].every(pose => (pose.match(/-?\d+(?:\.\d+)?/g) || []).every(value => Number.isInteger(Number(value))));
-ok(integerPoses && gaitPoses.size > 0, "Alle gerenderten Gelenkpunkte behalten die vorhandene Quantisierung");
+const integerPoses = [...gaitPoses].every(pose => (pose.match(/-?\d+(?:\.\d+)?/g) || []).every(value => Number.isInteger(Number(value)) && Number(value) % 2 === 0));
+ok(integerPoses && gaitPoses.size > 0, "Alle gerenderten Gelenkpunkte liegen auf dem groben 8-Bit-Raster");
 ok(domEl("status").textContent === "Lucius ad impluvium ambulat…", "Klick meldet das Ziel auf Latein");
 
 console.log("\n== Perspektivische HTML-Ansichten ==");

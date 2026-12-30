@@ -32,20 +32,20 @@ entzünden → Coqua gibt Panis et Piscis → Panis dem Nuntius an der Via geben
 öffnen → Anulus nehmen → Anulus mit Tabellae kombinieren → Brief lesen → Finis.
 
 ### `prototyp/atrium.html` – *Atrium-Prototyp*
-Eigenständiger Comic-Prototyp mit Click-to-Walk, drei Richtungsansichten,
-lateinischem Verb-Menü und Inventar (**ARCA**). Die Ausgabe läuft mit
-**2560 × 1440 Pixeln**. Hintergrund und Lucius sind eine eigenständige
-Vektorillustration im düsteren Fantasy-Comic-Stil: rauchige Grau-Brauntöne,
-schwarze Konturen, orange-goldenes Feuer und ein wehender Umhang. Die
-Stilreferenz dient nur als Vorlage und ist nicht eingebettet.
+Eigenständiger **8-Bit-Pixel-Art-Prototyp** mit Click-to-Walk, drei
+Richtungsansichten, lateinischem Verb-Menü und Inventar (**ARCA**). Die Ausgabe
+läuft mit **2560 × 1440 Pixeln** auf einem logischen **320 × 180-Raster**. Die
+Szene verwendet große Pixelblöcke, `crispEdges`, `pixelated` und eine Palette
+von **16 Farben** ohne Verläufe oder Weichzeichner. Die reduzierte Szene umfasst
+**563 SVG-Elemente** statt der früheren über 15.000 Einzelelemente.
 
-Lucius wird weiterhin aus einem kontinuierlichen Rig statt aus starren
-Vollbild-Frames animiert. Anlauf, Bremsen, gegenläufige Arme, lastabhängige
-Knie und Ellbogen, Fußabrollung, Atemzug und Blinzeln bleiben erhalten. Während
-der 60-prozentigen Standphase bleibt der aufgesetzte Fuß ohne Rutschen stehen;
-die Perspektivskalierung bleibt auf **0,97–1,03** begrenzt. Die Comic-Fassung
-verwendet `geometricPrecision` und `image-rendering: auto` statt der bisherigen
-Pixel-Skalierung und reduziert die Szene auf **370 SVG-Elemente**.
+Lucius ist als **15-jähriger römischer Bürger** angelegt: helle Tunika mit
+durchgehendem violetten Clavus-Streifen, Gürtel und Sandalen, jugendliche
+Kopfproportion und kurze Haare. Er trägt **keine Flamme, keinen Magierstab und
+keinen Umhang**. Das kontinuierliche Rig, Anlauf, Bremsen, gegenläufige Arme,
+Fußabrollung, Atemzug und Blinzeln bleiben erhalten. Während der
+60-prozentigen Standphase bleibt der aufgesetzte Fuß ohne Rutschen stehen; die
+Perspektivskalierung bleibt auf **0,97–1,03** begrenzt.
 
 **Interaktionsdurchlauf:** Amphora mit **SUME** in die **ARCA** nehmen, dort
 auswählen, am Impluvium mit **VTERE** füllen und am Lararium die Libation
