@@ -18,7 +18,7 @@ catch (e) { ok(false, "proto-js: " + e.message); process.exit(1); }
 
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, FLOOR, BASIN, VIA, HOTSPOTS, WALK_FRAME_COUNT, IDLE_FRAME_COUNT, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, movementView, depthScale, spriteScale, animationFrame, crossesBasin, inBasin };", sandbox);
+vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, FLOOR, BASIN, VIA, HOTSPOTS, WALK_FRAME_COUNT, IDLE_FRAME_COUNT, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, movementView, depthScale, spriteScale, animationFrame, crossesBasin, inBasin, G, ITEMS, itemLabel, agere };", sandbox);
 const P = sandbox.__p;
 
 console.log("\n== Pixel-Look und Richtungsansichten ==");
@@ -154,11 +154,33 @@ class FakeElement {
     this.attributes = {};
     this.listeners = {};
     this.textContent = "";
-    this.classList = { contains: name => classes.includes(name) };
+    this.children = [];
+    this.style = {};
+    this._innerHTML = "";
+    this.classList = {
+      contains: name => classes.includes(name),
+      add: name => { if (!classes.includes(name)) classes.push(name); },
+      remove: name => {
+        const index = classes.indexOf(name);
+        if (index >= 0) classes.splice(index, 1);
+      },
+      toggle: (name, force) => {
+        const enabled = force === undefined ? !classes.includes(name) : force;
+        if (enabled) this.classList.add(name);
+        else this.classList.remove(name);
+        return enabled;
+      }
+    };
   }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   getAttribute(name) { return this.attributes[name]; }
   addEventListener(name, fn) { this.listeners[name] = fn; }
+  appendChild(child) { this.children.push(child); return child; }
+  set innerHTML(value) {
+    this._innerHTML = value;
+    if (value === "") this.children = [];
+  }
+  get innerHTML() { return this._innerHTML; }
 }
 const domElements = new Map();
 for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
@@ -167,12 +189,14 @@ for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
   domElements.set(id, new FakeElement(id, classes));
 }
 const domSvg = new FakeElement("svg");
+domElements.get("verb-menu").classList.add("hidden");
 let pendingFrame = null;
 const domSandbox = {
   document: {
     readyState: "complete",
     querySelector: selector => selector === "#buehne svg" ? domSvg : null,
-    getElementById: id => domElements.get(id) || null
+    getElementById: id => domElements.get(id) || null,
+    createElement: tag => new FakeElement(tag)
   },
   requestAnimationFrame: fn => { pendingFrame = fn; }
 };
@@ -231,6 +255,88 @@ for (let i = 0; i < 300; i++) {
 ok(frontViews.has("front") && frontSprite, "Der Weg nach unten zeigt und rendert die Vorderansicht");
 const scales = [...perspectiveScales].map(Number);
 ok(scales.length > 10 && scales.every(s => s >= 0.97 && s <= 1.03) && Math.max(...scales) - Math.min(...scales) < 0.06, "Die Figur skaliert kontinuierlich und ohne sichtbare Größensprünge");
+
+
+console.log("\n== Interaktionslogik ==");
+function logicHarness() {
+  P.G.inventory = [];
+  P.G.selected = null;
+  P.G.flags = {};
+  const messages = [];
+  const api = {
+    say: text => messages.push(text),
+    give: id => P.G.add(id),
+    refresh() {}
+  };
+  const spot = id => P.HOTSPOTS.find(h => h.id === id);
+  return { messages, api, spot };
+}
+{
+  const h = logicHarness();
+  ok(P.HOTSPOTS.every(spot => typeof spot.verbs.specta === "function"), "Alle neun Hotspots besitzen SPECTA");
+  P.agere(h.api, h.spot("amphora"), "sume");
+  P.agere(h.api, h.spot("amphora"), "sume");
+  ok(P.G.inventory.filter(id => id === "amphora").length === 1, "SUME nimmt die Amphora genau einmal ins Inventar");
+  P.G.selected = "amphora";
+  P.agere(h.api, h.spot("impluvium"), "utere");
+  ok(P.G.flag("amphora_plena") && P.itemLabel("amphora") === "Amphora plena", "VTERE fuellt die Amphora am Impluvium");
+  P.agere(h.api, h.spot("lararium"), "utere");
+  ok(P.G.flag("lararium_adoratum") && !P.G.flag("amphora_plena"), "VTERE enables eine Libation und leert die Amphora");
+}
+{
+  const h = logicHarness();
+  P.agere(h.api, h.spot("tablinum"), "sume");
+  ok(!P.G.has("tabellae") && h.messages[h.messages.length - 1].includes("clausum"), "SUME am geschlossenen Tablinum verhindert die Mitnahme");
+  P.agere(h.api, h.spot("tablinum"), "aperi");
+  P.agere(h.api, h.spot("tablinum"), "sume");
+  ok(P.G.flag("tablinum_apertum") && P.G.has("tabellae"), "APERI und SUME schalten Tablinum und Tabellae frei");
+  P.agere(h.api, h.spot("lucerna"), "utere");
+  ok(P.G.flag("lucerna_accensa"), "VTERE schaltet die Lucerna ein");
+  P.agere(h.api, h.spot("lucerna"), "utere");
+  ok(!P.G.flag("lucerna_accensa"), "VTERE schaltet die Lucerna wieder aus");
+  P.agere(h.api, h.spot("pictura_laeva"), "sume");
+  ok(h.messages[h.messages.length - 1] === "Hoc fieri non potest.", "Unzulaessige Verben werden abgefangen");
+}
+
+function bootFreshDom() {
+  const elements = new Map();
+  for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
+    const id = match[1];
+    const classes = id.startsWith("hit-") ? ["hotspot"] : id.startsWith("glow-") ? ["glow"] : [];
+    elements.set(id, new FakeElement(id, classes));
+  }
+  elements.get("verb-menu").classList.add("hidden");
+  const svg = new FakeElement("svg");
+  let pending = null;
+  const sandbox = {
+    document: {
+      readyState: "complete",
+      querySelector: selector => selector === "#buehne svg" ? svg : null,
+      getElementById: id => elements.get(id) || null,
+      createElement: tag => new FakeElement(tag)
+    },
+    requestAnimationFrame: fn => { pending = fn; }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(m[1] + "\n;globalThis.__interaction = { G, ITEMS, itemLabel, agere };", sandbox);
+  return { el: id => elements.get(id), step: ms => pending(ms), state: sandbox.__interaction };
+}
+
+console.log("\n== Interaktions-DOM ==");
+const view = bootFreshDom();
+view.el("hit-amphora").listeners.click({ stopPropagation() {} });
+for (let i = 0; i < 200 && view.el("verb-menu").classList.contains("hidden"); i++) view.step(4000 + i * 50);
+ok(!view.el("verb-menu").classList.contains("hidden"), "Das Verb-Menü oeffnet nach der Ankunft");
+const menuButtons = view.el("verb-menu").children;
+ok(menuButtons.some(node => node.textContent === "SUME"), "Das Menü bietet SUME an");
+const sume = menuButtons.find(node => node.textContent === "SUME");
+sume.listeners.click();
+ok(view.state.G.has("amphora"), "SUME legt die Amphora ins Inventar");
+ok(view.el("verb-menu").classList.contains("hidden"), "Das Menü schließt nach der Aktion");
+const chip = view.el("arca-chips").children.find(node => node.textContent === "Amphora");
+ok(Boolean(chip), "ARCA zeigt die Amphora");
+chip.listeners.click();
+ok(view.state.G.selected === "amphora", "Die Inventar-Auswahl funktioniert");
 
 console.log("\n" + passed + " geprueft, " + failed + " fehlgeschlagen");
 process.exit(failed ? 1 : 0);
