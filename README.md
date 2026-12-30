@@ -1,8 +1,8 @@
 # Feles Aureliae – Lateinische Point-and-Click-Abenteuer
 
 Dieses Repository enthält browserspielbare Point-and-Click-Adventures, deren
-gesamte Spieloberfläche, Dialoge und Texte auf **Latein** sind. Beide Spiele
-sind einzelne, in sich geschlossene HTML-Dateien ohne Abhängigkeiten –
+gesamte Spieloberfläche, Dialoge und Texte auf **Latein** sind. Die Spiele und
+Prototypen sind einzelne, in sich geschlossene HTML-Dateien ohne Abhängigkeiten –
 einfach im Browser öffnen und spielen.
 
 ## Spiele
@@ -31,13 +31,42 @@ entzünden → Coqua gibt Panis et Piscis → Panis dem Nuntius an der Via geben
 (→ Tabellae) → Piscis der Feles geben (→ Clavis) → Armarium im Tablinum
 öffnen → Anulus nehmen → Anulus mit Tabellae kombinieren → Brief lesen → Finis.
 
+### `prototyp/atrium.html` – *Atrium-Prototyp*
+Eigenständiger Comic-Prototyp mit Click-to-Walk, drei Richtungsansichten,
+lateinischem Verb-Menü und Inventar (**ARCA**). Die Ausgabe läuft mit
+**2560 × 1440 Pixeln**. Hintergrund und Lucius sind eine eigenständige
+Vektorillustration im düsteren Fantasy-Comic-Stil: rauchige Grau-Brauntöne,
+schwarze Konturen, orange-goldenes Feuer und ein wehender Umhang. Die
+Stilreferenz dient nur als Vorlage und ist nicht eingebettet.
+
+Lucius wird weiterhin aus einem kontinuierlichen Rig statt aus starren
+Vollbild-Frames animiert. Anlauf, Bremsen, gegenläufige Arme, lastabhängige
+Knie und Ellbogen, Fußabrollung, Atemzug und Blinzeln bleiben erhalten. Während
+der 60-prozentigen Standphase bleibt der aufgesetzte Fuß ohne Rutschen stehen;
+die Perspektivskalierung bleibt auf **0,97–1,03** begrenzt. Die Comic-Fassung
+verwendet `geometricPrecision` und `image-rendering: auto` statt der bisherigen
+Pixel-Skalierung und reduziert die Szene auf **370 SVG-Elemente**.
+
+**Interaktionsdurchlauf:** Amphora mit **SUME** in die **ARCA** nehmen, dort
+auswählen, am Impluvium mit **VTERE** füllen und am Lararium die Libation
+ausführen. **APERI** öffnet das Tablinum; **VTERE** schaltet die Lucerna.
+
+Zum lokalen Test im Repository-Verzeichnis:
+
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Danach `http://127.0.0.1:8000/prototyp/atrium.html` im Browser öffnen. Die
+HTML-Datei funktioniert auch direkt ohne Server.
+
 ## Tests
 
 Die Spiellogik und die Engine sind durch Node-Tests abgesichert
 (keine Abhängigkeiten nötig):
 
 ```bash
+node test/prototyp.test.js    # Auflösung, Rig, Posen, Wegfindung und DOM-Abläufe
 node test/villa.test.js       # Syntax, Szenen-Integrität, kompletter Quest-Durchlauf
 node test/villa.dom.test.js   # Engine-Smoke-Test: Rendering, Klicks, Bewegung, Szenenwechsel
 ```
-Der Atrium-Prototyp enthält jetzt feinere Pixel-Animationen.
