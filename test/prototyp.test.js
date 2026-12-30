@@ -18,7 +18,7 @@ catch (e) { ok(false, "proto-js: " + e.message); process.exit(1); }
 
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, ACCEL, DECEL, FLOOR, BASIN, VIA, HOTSPOTS, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, movementView, depthScale, spriteScale, crossesBasin, inBasin, motionPose, gaitFoot, solveLimb, blinkAmount, remainingDistance, G, ITEMS, itemLabel, agere };", sandbox);
+vm.runInContext(m[1] + "\n;globalThis.__p = { SPEED, ACCEL, DECEL, FLOOR, BASIN, VIA, HOTSPOTS, STRIDE_LENGTH, PHASE_PER_PIXEL, planPath, stepMove, movementView, depthScale, spriteScale, crossesBasin, inBasin, motionPose, gaitFoot, solveLimb, blinkAmount, remainingDistance, STANCE_PHASE, pixel, pixelAngle, G, ITEMS, itemLabel, agere };", sandbox);
 const P = sandbox.__p;
 
 console.log("\n== Feine Aufloesung und Rig-Struktur ==");
@@ -47,7 +47,11 @@ ok(svg.includes('<g id="szene" transform="scale(1)">'), "Szene: echtes 1280x720-
 ok(svg.includes('<rect x="0" y="0" width="1280" height="720" fill="#081a1c"/>'), "Szene: Hintergrund flaechen auf doppelter Rasterdichte neu aufgebaut");
 ok(svg.includes('<g id="detaillierungen" transform="scale(1)">'), "Detailebene nutzt dasselbe 1280x720-Raster");
 ok(svg.includes('<g id="hotspots" transform="scale(1)">'), "Hotspots bleiben positionsgleich im feinen Raster");
-ok(svg.includes('<g id="lucius-rig" transform="scale(2)"'), "Figur: feines Rig-Raster statt grober Einzelbilder");
+ok(svg.includes('<g id="lucius-rig" transform="scale(2)" shape-rendering="crispEdges" data-pixel-grid="1">'), "Figur: sichtbare ganze Pixel statt glatter Vektorkonturen");
+ok((svg.match(/class="rig-pixel"/g) || []).length >= 100, "Figur: über 100 Pixelcluster in Gesicht, Haar, Händen, Schuhen und Kleidung");
+for (const view of ["side", "front", "back"]) {
+  ok(svg.includes('id="' + view + '-head-form" transform="scale(0.76)"'), view + ": kleinere, menschlichere Kopfproportion");
+}
 for (const view of ["side", "front", "back"]) {
   ok(svg.includes('id="rig-' + view + '" class="rig-view" data-view="' + view + '"'), view + ": eigene Rig-Ansicht vorhanden");
   ok(svg.includes('id="' + view + '-torso"') && svg.includes('id="' + view + '-head"') && svg.includes('id="' + view + '-shadow"'), view + ": Torso, Kopf und Schatten sind getrennt animierbar");
@@ -68,6 +72,8 @@ ok(P.movementView(0, 0, "back") === "back", "Ohne Bewegung bleibt die letzte Ans
 ok(P.spriteScale(500) === 0.97 && P.spriteScale(690) === 1.03 && Math.abs(P.spriteScale(595) - 1) < 0.000001, "Kontinuierliche Perspektivskalierung von 0,97 bis 1,03");
 ok(P.spriteScale(501) > P.spriteScale(500) && P.spriteScale(500) !== 0.75, "Perspektivskalierung ohne diskrete Groessenspruenge");
 ok(P.STRIDE_LENGTH === 96 && Math.abs(P.PHASE_PER_PIXEL - Math.PI * 2 / 96) < 0.000001, "Kuerzerer, naturlicherer Gangzyklus mit streckengekoppelter Phase");
+ok(P.STANCE_PHASE === 0.6, "60 Prozent des Gangzyklus sind auf den bodenfesten Standfuß ausgelegt");
+ok(P.pixel(1.4) === 1 && P.pixel(1.5) === 2 && P.pixelAngle(1.26) === 1.5, "Gelenkkoordinaten und Winkel werden auf sichtbare Pixelwerte quantisiert");
 const idleA = P.motionPose(0, { moveBlend: 0, phase: 0, speed: 0 });
 const idleB = P.motionPose(0.5, { moveBlend: 0, phase: 0, speed: 0 });
 ok(idleA.blend === 0 && idleA.blink === 0, "Idle startet ohne Ganganteil und ohne Blinzeln");
@@ -82,6 +88,12 @@ const contact = P.gaitFoot(0, 0, "side", 5, 1);
 const swing = P.gaitFoot(Math.PI * 2 * 0.8, 0, "side", 5, 1);
 ok(contact.y === 0 && contact.x > 0, "Kontaktphase hält den Fuss auf dem Boden");
 ok(swing.lift > 5 && swing.swinging, "Schwungphase hebt den Fuss spürbar an");
+const plantedStart = P.gaitFoot(0, 0, "side", 5, 1);
+const planted = [12, 24, 48].every(distance => {
+  const foot = P.gaitFoot(distance * P.PHASE_PER_PIXEL, 0, "side", 5, 1);
+  return foot.y === 0 && Math.abs(distance + foot.x - plantedStart.x) < 0.001;
+});
+ok(planted, "Der Standfuß rutscht während der Standphase nicht mit der Figur mit");
 const cycleEnd = P.gaitFoot(Math.PI * 2 * 0.9999, 0, "side", 5, 1);
 const cycleStart = P.gaitFoot(0, 0, "side", 5, 1);
 ok(Math.abs(cycleEnd.x - cycleStart.x) < 0.2 && Math.abs(cycleEnd.y - cycleStart.y) < 0.01, "Gangzyklus schliesst ohne Positionssprung");
@@ -256,6 +268,8 @@ ok(/translate\(\d+\.\d+/.test(domEl("lucius").getAttribute("transform")), "Figur
 const gaitPoses = new Set();
 for (let i = 0; i < 24; i++) { tick(); gaitPoses.add(domEl("side-leg-near-upper").getAttribute("points")); }
 ok(gaitPoses.size > 10, "Gelenkposen aendern sich in vielen feinen Zwischenschritten");
+const integerPoses = [...gaitPoses].every(pose => (pose.match(/-?\d+(?:\.\d+)?/g) || []).every(value => Number.isInteger(Number(value))));
+ok(integerPoses && gaitPoses.size > 0, "Alle gerenderten Gelenkpunkte liegen auf ganzen Figurpixeln");
 ok(domEl("status").textContent === "Lucius ad impluvium ambulat…", "Klick meldet das Ziel auf Latein");
 
 console.log("\n== Perspektivische HTML-Ansichten ==");

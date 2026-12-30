@@ -32,13 +32,23 @@ entzünden → Coqua gibt Panis et Piscis → Panis dem Nuntius an der Via geben
 öffnen → Anulus nehmen → Anulus mit Tabellae kombinieren → Brief lesen → Finis.
 
 ### `prototyp/atrium.html` – *Atrium-Prototyp*
-Eigenständiger Pixel-Prototyp mit Click-to-Walk, drei Richtungsansichten und
-lateinischen Hotspots. Die Ausgabe läuft mit **2560 × 1440 Pixeln** bei
-unveränderter Spiellogik; 992 zusätzliche Feindetails verfeinern die Flächen.
-Lucius wird nicht mehr aus starren Vollbild-Frames zusammengesetzt: Ein
-kontinuierliches Rig animiert Gelenke, gegenläufige Arme, Kniebeugung,
-Fußabrollung, Atemzug, Gewichtsverlagerung und Blinzeln. Anlauf und Bremsen
-sind weich, die Perspektivskalierung bleibt auf **0,97–1,03** begrenzt.
+Eigenständiger Pixel-Prototyp mit Click-to-Walk, drei Richtungsansichten,
+lateinischem Verb-Menü und Inventar (**ARCA**). Die Ausgabe läuft mit
+**2560 × 1440 Pixeln**. Der Hintergrund nutzt ein echtes **1280 × 720-Raster**
+mit 11.841 neu gezeichneten Details; `crispEdges` und `pixelated` erhalten die
+sichtbare Pixeloptik.
+
+Lucius wird aus einem kontinuierlichen Rig statt aus starren Vollbild-Frames
+animiert. Ganze Figurpixel, 140 Pixelcluster, eine kleinere Kopfproportion sowie
+feinere Gesichtszüge, Finger und Sandalenriemen verhindern den glatten
+Vektor- und Puppen-Eindruck. Anlauf, Bremsen, gegenläufige Arme, lastabhängige
+Knie und Ellbogen, Fußabrollung, Atemzug und Blinzeln laufen weich. Während der
+60-prozentigen Standphase bleibt der aufgesetzte Fuß ohne Rutschen stehen; die
+Perspektivskalierung bleibt auf **0,97–1,03** begrenzt.
+
+**Interaktionsdurchlauf:** Amphora mit **SUME** in die **ARCA** nehmen, dort
+auswählen, am Impluvium mit **VTERE** füllen und am Lararium die Libation
+ausführen. **APERI** öffnet das Tablinum; **VTERE** schaltet die Lucerna.
 
 Zum lokalen Test im Repository-Verzeichnis:
 
