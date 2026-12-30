@@ -23,11 +23,11 @@ const P = sandbox.__p;
 
 console.log("\n== Pixel-Look und Richtungsansichten ==");
 for (const [label, source] of [["HTML", html], ["SVG", svg]]) {
-  ok(source.includes('viewBox="0 0 1280 720"'), label + ": 1280x720-Ausgabebuehne");
-  ok(source.includes('shape-rendering="crispEdges"'), label + ": harte Pixelkanten wie in der Referenz");
-  ok(source.includes('image-rendering="pixelated"'), label + ": Pixel-Skalierung ohne Weichzeichnung");
-  ok(!source.includes('geometricPrecision'), label + ": keine geglaetteten Vektorkonturen");
+  ok(source.includes('viewBox="0 0 2560 1440"'), label + ": 2560x1440-Ausgabebuehne");
+  ok(source.includes('shape-rendering="geometricPrecision"'), label + ": fein aufgeloeste Kanten statt grober Treppenstufen");
+  ok(source.includes('image-rendering="auto"'), label + ": hochwertige Skalierung der hohen Aufloesung");
   ok(!/<(linearGradient|radialGradient)\b/.test(source) && !/<filter\b/.test(source), label + ": keine Weichzeichner oder Materialverlaeufe");
+  ok((source.match(/class="fein-pixel"/g) || []).length >= 900, label + ": zusaetzliche Halb pixel-Details in den Flaechen");
   ok((source.match(/<rect\b/g) || []).length >= 1000, label + ": sichtbare Pixel-Cluster statt glatter Flaechen");
   ok(source.includes('#081a1c') && source.includes('#39c6a5') && source.includes('#d87a3f'), label + ": duestere Gruen-Tuerkis-Palette mit warmen Akzenten");
   const animations = [...source.matchAll(/<animate\b[^>]*>/g)];
@@ -35,8 +35,9 @@ for (const [label, source] of [["HTML", html], ["SVG", svg]]) {
 }
 ok(html.includes("font-family: 'Courier New'"), "HTML: Pixel-passende Monospace-Typografie");
 ok(svg.includes('id="geist-nebel"'), "Szene: diskrete Geister- und Nebelschwaden");
-ok(svg.includes('<g id="szene" transform="scale(2)">'), "Szene: feines 640x360-Raster");
-ok(svg.includes('<rect x="0" y="0" width="640" height="360" fill="#081a1c"/>'), "Szene: doppelte Detaildichte bei unveränderter Ausgabegroesse");
+ok(svg.includes('<g id="welt" transform="scale(2)">'), "Welt: 1280x720-Logik auf 2560x1440-Ausgabe abgebildet");
+ok(svg.includes('<g id="szene" transform="scale(2)">'), "Szene: feines 640x360-Raster in der Weltlogik");
+ok(svg.includes('<rect x="0" y="0" width="640" height="360" fill="#081a1c"/>'), "Szene: vorhandenen Bildaufbau und Spielkoordinaten erhalten");
 ok(svg.includes('<g id="detaillierungen" transform="scale(2)">'), "Detailebene bleibt auf dem gemeinsamen 640x360-Raster");
 ok(svg.includes('<g id="hotspots" transform="scale(2)">'), "Hotspots bleiben im selben feinen Pixel-Raster");
 ok(P.WALK_FRAME_COUNT === 24, "24 Gang-Frames pro Ansicht");
